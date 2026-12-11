@@ -1,0 +1,27 @@
+{
+  "name": "zipi-aerospace-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MongoDB + Express backend for ZIPI Aerospace Contact & Supervisor Inquiries",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "db:check": "node scripts/checkDb.js",
+    "test:mail": "node scripts/test-mail.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.10.1",
+    "nodemailer": "^6.10.0"
+  }
+}
+
