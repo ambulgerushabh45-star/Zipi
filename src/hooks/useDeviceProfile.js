@@ -6,7 +6,7 @@ function getDeviceProfile() {
   const viewport = window.visualViewport;
   const width = Math.round(viewport?.width || window.innerWidth);
   const height = Math.round(viewport?.height || window.innerHeight);
-  const deviceWidth = width;
+  const deviceWidth = window.innerWidth;
   const aspect = height > 0 ? width / height : 1;
   const connection = navigator.connection;
 

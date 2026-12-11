@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Play, Volume2, VolumeX } from 'lucide-react';
 import useDeviceProfile from '@/hooks/useDeviceProfile';
+import Logo from '@/components/Logo';
 
 const MAIN_VIDEO_SRC = '/videos/drone-intro.mp4?v=2';
 const MOBILE_VIDEO_SRC = '/videos/drone-intro-mobile.mp4?v=2';
@@ -57,7 +58,7 @@ export default function IntroVideo({ onComplete }) {
   const profile = useDeviceProfile();
   const shouldReduceMotion = useReducedMotion();
   const videoRef = useRef(null);
-  const backgroundVideoRef = useRef(null);
+  const glowCanvasRef = useRef(null);
   const closingRef = useRef(false);
   const completeRef = useRef(false);
   const wasPlayingRef = useRef(false);
@@ -79,16 +80,22 @@ export default function IntroVideo({ onComplete }) {
   const [hasAudio, setHasAudio] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [videoReady, setVideoReady] = useState(false);
-  const [videoAspect, setVideoAspect] = useState(0);
   const [showPlayButton, setShowPlayButton] = useState(false);
+  const [videoHasPlayed, setVideoHasPlayed] = useState(false);
+  const [playbackProgress, setPlaybackProgress] = useState(0);
 
-  const fitMode = useMemo(() => {
-    if (!videoAspect) return 'cover';
-    if (profile.isDesktop || (profile.isTablet && profile.isLandscape)) return 'cover';
-    const aspectDifference = Math.abs(profile.aspect - videoAspect) / videoAspect;
-    return aspectDifference < 0.15 ? 'cover' : 'contain';
-  }, [profile.aspect, profile.isDesktop, profile.isLandscape, profile.isTablet, videoAspect]);
-  latestStateRef.current = { profile, src, fitMode };
+  const isPortraitPhone = profile.isMobile && profile.isPortrait;
+  const layoutMode = !src
+    ? 'cover'
+    : isPortraitPhone && src === MOBILE_VIDEO_SRC
+      ? 'portrait-file'
+      : isPortraitPhone
+        ? 'portrait-branded'
+        : 'cover';
+  const isPortraitBranded = layoutMode === 'portrait-branded';
+  const fitMode = layoutMode === 'portrait-branded' ? 'contain' : 'cover';
+  const progress = Math.min(1, Math.max(0, playbackProgress));
+  latestStateRef.current = { profile, src, fitMode, layoutMode };
 
   const removeActivationListeners = useCallback(() => {
     const handler = activationHandlerRef.current;
@@ -140,7 +147,6 @@ export default function IntroVideo({ onComplete }) {
           window.clearInterval(audioFadeTimerRef.current);
           audioFadeTimerRef.current = null;
           video.pause();
-          backgroundVideoRef.current?.pause();
         }
       }, 25);
     }
@@ -382,7 +388,6 @@ export default function IntroVideo({ onComplete }) {
     if (!src) return undefined;
 
     const video = videoRef.current;
-    const backgroundVideo = backgroundVideoRef.current;
     if (!video) return undefined;
     const metadataOnly = isThreeGConnection();
     video.defaultMuted = true;
@@ -418,48 +423,116 @@ export default function IntroVideo({ onComplete }) {
       }
       removeActivationListeners();
       video.pause();
-      backgroundVideo?.pause();
     };
   }, [addActivationListeners, attemptPlay, finish, removeActivationListeners, scheduleFailure, src]);
 
   useEffect(() => {
+    if (!isPortraitBranded || !src) return undefined;
+
     const video = videoRef.current;
-    const backgroundVideo = backgroundVideoRef.current;
-    if (!video || !backgroundVideo || fitMode !== 'contain') return undefined;
+    const canvas = glowCanvasRef.current;
+    const context = canvas?.getContext('2d', { alpha: true });
+    if (!video || !canvas || !context) return undefined;
 
-    const syncBackground = () => {
-      if (Math.abs(backgroundVideo.currentTime - video.currentTime) > 0.15) {
-        try {
-          backgroundVideo.currentTime = video.currentTime;
-        } catch {
-          // Metadata may not have loaded yet; the next timeupdate will sync it.
+    const canvasWidth = 64;
+    canvas.width = canvasWidth;
+    canvas.height = Math.max(1, Math.round(canvasWidth / Math.max(profile.aspect, 0.1)));
+
+    let active = false;
+    let videoFrameId = null;
+    let animationFrameId = null;
+    let lastDrawAt = 0;
+    const supportsVideoFrameCallback = typeof video.requestVideoFrameCallback === 'function';
+
+    const stop = () => {
+      active = false;
+      if (videoFrameId !== null) {
+        video.cancelVideoFrameCallback?.(videoFrameId);
+        videoFrameId = null;
+      }
+      if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+    };
+
+    const draw = () => {
+      if (!active || video.paused || video.ended || document.hidden) {
+        stop();
+        return false;
+      }
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+        return true;
+      }
+
+      const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+      const drawWidth = video.videoWidth * scale;
+      const drawHeight = video.videoHeight * scale;
+      try {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(
+          video,
+          (canvas.width - drawWidth) / 2,
+          (canvas.height - drawHeight) / 2,
+          drawWidth,
+          drawHeight
+        );
+      } catch {
+        stop();
+        return false;
+      }
+      return true;
+    };
+
+    const schedule = () => {
+      if (!active) return;
+      if (supportsVideoFrameCallback) {
+        videoFrameId = video.requestVideoFrameCallback(() => {
+          videoFrameId = null;
+          if (draw()) schedule();
+        });
+        return;
+      }
+
+      animationFrameId = window.requestAnimationFrame((timestamp) => {
+        animationFrameId = null;
+        if (!active) return;
+        if (timestamp - lastDrawAt >= 1000 / 12) {
+          if (!draw()) return;
+          lastDrawAt = timestamp;
         }
-      }
-      if (video.paused) {
-        backgroundVideo.pause();
-      } else if (backgroundVideo.paused) {
-        void backgroundVideo.play()
-          .then(() => {
-            const current = latestStateRef.current;
-            logPlayback('backdrop sync', backgroundVideo, 'play() resolved', current.profile, current.src, current.fitMode);
-          })
-          .catch((error) => {
-            const current = latestStateRef.current;
-            logPlayback('backdrop sync', backgroundVideo, `play() rejected: ${error?.name || 'Error'}`, current.profile, current.src, current.fitMode);
-          });
-      }
+        schedule();
+      });
     };
 
-    video.addEventListener('timeupdate', syncBackground);
-    video.addEventListener('play', syncBackground);
-    video.addEventListener('pause', syncBackground);
-    syncBackground();
-    return () => {
-      video.removeEventListener('timeupdate', syncBackground);
-      video.removeEventListener('play', syncBackground);
-      video.removeEventListener('pause', syncBackground);
+    const start = () => {
+      if (active || video.paused || video.ended || document.hidden) return;
+      active = true;
+      if (!draw()) return;
+      schedule();
     };
-  }, [fitMode, src, videoReady]);
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+
+    video.addEventListener('play', start);
+    video.addEventListener('playing', start);
+    video.addEventListener('pause', stop);
+    video.addEventListener('ended', stop);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    start();
+
+    return () => {
+      stop();
+      video.removeEventListener('play', start);
+      video.removeEventListener('playing', start);
+      video.removeEventListener('pause', stop);
+      video.removeEventListener('ended', stop);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isPortraitBranded, profile.aspect, src]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -467,15 +540,18 @@ export default function IntroVideo({ onComplete }) {
   }, [profile]);
 
   useEffect(() => {
+    if (!import.meta.env.DEV || !src) return;
+    console.debug('[IntroVideo] layout mode', layoutMode);
+  }, [layoutMode, src]);
+
+  useEffect(() => {
     const handleVisibilityChange = async () => {
       const video = videoRef.current;
-      const backgroundVideo = backgroundVideoRef.current;
       if (!video || closingRef.current) return;
 
       if (document.hidden) {
         wasPlayingRef.current = !video.paused && !video.ended;
         video.pause();
-        backgroundVideo?.pause();
       } else if (wasPlayingRef.current && !video.ended) {
         wasPlayingRef.current = false;
         try {
@@ -534,17 +610,11 @@ export default function IntroVideo({ onComplete }) {
           aria-label="ZIPI video introduction"
         >
           <div aria-live="polite" className="sr-only">Loading ZIPI</div>
-          {src && fitMode === 'contain' && (
-            <video
-              ref={backgroundVideoRef}
-              src={src}
-              muted
-              playsInline
-              crossOrigin="anonymous"
-              preload={isThreeGConnection() ? 'metadata' : 'auto'}
+          {isPortraitBranded && (
+            <canvas
+              ref={glowCanvasRef}
               aria-hidden="true"
-              tabIndex={-1}
-              className="pointer-events-none absolute inset-0 h-full w-full scale-[1.2] object-cover object-center brightness-50 blur-[24px]"
+              className="intro-video-glow-canvas"
             />
           )}
           {src && (
@@ -565,11 +635,7 @@ export default function IntroVideo({ onComplete }) {
                 scheduleFailure();
               }}
               onLoadedMetadata={(event) => {
-                const currentVideo = event.currentTarget;
-                if (currentVideo.videoWidth && currentVideo.videoHeight) {
-                  setVideoAspect(currentVideo.videoWidth / currentVideo.videoHeight);
-                }
-                detectAudio(currentVideo);
+                detectAudio(event.currentTarget);
               }}
               onLoadedData={(event) => {
                 detectAudio(event.currentTarget);
@@ -582,6 +648,7 @@ export default function IntroVideo({ onComplete }) {
               onCanPlayThrough={() => setVideoReady(true)}
               onPlaying={(event) => {
                 setVideoReady(true);
+                setVideoHasPlayed(true);
                 setShowPlayButton(false);
                 clearTimeout(failureTimerRef.current);
                 failureTimerRef.current = null;
@@ -591,14 +658,59 @@ export default function IntroVideo({ onComplete }) {
                 if (event.currentTarget.paused) void attemptPlay('suspend retry');
               }}
               onVolumeChange={(event) => setIsMuted(event.currentTarget.muted)}
-              onTimeUpdate={(event) => detectAudio(event.currentTarget)}
+              onTimeUpdate={(event) => {
+                detectAudio(event.currentTarget);
+                const currentVideo = event.currentTarget;
+                if (currentVideo.duration > 0) {
+                  setPlaybackProgress(currentVideo.currentTime / currentVideo.duration);
+                }
+              }}
               aria-label="ZIPI introductory video"
               initial={{ opacity: 0 }}
               animate={{ opacity: videoReady ? 1 : 0 }}
               transition={{ duration: 0.3, ease: 'easeOut' }}
-              style={{ transform: 'translateZ(0)', objectFit: fitMode, objectPosition: 'center' }}
-              className="pointer-events-none absolute inset-0 h-full w-full bg-[#02040a]"
+              style={{
+                transform: isPortraitBranded ? 'translate3d(-50%, -50%, 0) scale(1.12)' : 'translateZ(0)',
+                objectFit: fitMode,
+                objectPosition: isPortraitBranded ? '50% 50%' : 'center',
+              }}
+              className={isPortraitBranded
+                ? 'intro-video-portrait-main'
+                : 'pointer-events-none absolute inset-0 h-full w-full bg-[#02040a]'}
             />
+          )}
+
+          {isPortraitBranded && (
+            <div className="intro-portrait-branding">
+              <motion.div
+                className="intro-portrait-brand-top"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: videoHasPlayed ? 1 : 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+              >
+                <Logo
+                  variant="mark"
+                  size="md"
+                  className="!h-14 !w-14 drop-shadow-[0_0_18px_rgba(0,200,232,0.35)]"
+                />
+                <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-cyan-200/75">
+                  ZIPI INNOVATION // UAV SYSTEMS
+                </span>
+              </motion.div>
+              <motion.div
+                className="intro-portrait-brand-bottom"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: videoHasPlayed ? 1 : 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+              >
+                <div className="intro-portrait-progress" aria-hidden="true">
+                  <span style={{ transform: `scaleX(${progress})` }} />
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-cyan-200/80">
+                  {progress >= 0.85 ? 'UAV ONLINE' : 'INITIALISING SYSTEMS'}
+                </span>
+              </motion.div>
+            </div>
           )}
 
           <div className="intro-video-controls pointer-events-none absolute z-10 flex items-center">
@@ -653,7 +765,7 @@ export default function IntroVideo({ onComplete }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
                 transition={{ duration: 0.2 }}
-                className="intro-video-sound-pill pointer-events-auto absolute left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-cyan-300/35 bg-[#02040a]/75 font-mono font-semibold tracking-[0.14em] text-cyan-100 shadow-[0_0_22px_rgba(0,200,232,0.12)] backdrop-blur-md animate-pulse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                className={`intro-video-sound-pill pointer-events-auto absolute z-10 inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-[#02040a]/75 font-mono font-semibold tracking-[0.14em] text-cyan-100 shadow-[0_0_22px_rgba(0,200,232,0.12)] backdrop-blur-md animate-pulse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300${isPortraitBranded ? ' intro-video-sound-pill-branded' : ''}`}
                 aria-label="Tap for sound"
               >
                 <Volume2 className="h-4 w-4" />
