@@ -142,7 +142,7 @@ export default function ProductCard({ product, index = 0, layoutScope = 'card' }
               <Link
                 to={`/product/${product.id}`}
                 state={{ sharedLayoutId }}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#00C8E8] py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#080F1B] hover:brightness-110 shadow-[0_0_15px_rgba(0,200,232,0.45)] transition"
+                className="flex-1 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#00C8E8] py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#080F1B] hover:brightness-110 shadow-[0_0_15px_rgba(0,200,232,0.45)] transition"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Details
@@ -195,14 +195,18 @@ export default function ProductCard({ product, index = 0, layoutScope = 'card' }
             </div>
 
             {/* Key Specs Preview */}
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#94a3b8]">
-              <span>{product.specs.flightTime || product.specs.batteryLife || product.specs.dataRate}</span>
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-[11px] font-mono text-[#94a3b8]">
+              <span className="min-w-0 max-w-full truncate" title={product.specs.flightTime || product.specs.batteryLife || product.specs.dataRate}>
+                {product.specs.flightTime || product.specs.batteryLife || product.specs.dataRate}
+              </span>
               <span>•</span>
-              <span>{product.specs.range || product.specs.transmissionRange || product.specs.weight}</span>
+              <span className="min-w-0 max-w-full truncate" title={product.specs.range || product.specs.transmissionRange || product.specs.weight}>
+                {product.specs.range || product.specs.transmissionRange || product.specs.weight}
+              </span>
               {(product.specs.maxSpeed || product.specs.encryption) && (
                 <>
                   <span>•</span>
-                  <span className="text-[#f1f5f9] truncate max-w-[110px]">
+                  <span className="min-w-0 max-w-[110px] truncate text-[#f1f5f9]" title={product.specs.maxSpeed || product.specs.encryption}>
                     {product.specs.maxSpeed || product.specs.encryption}
                   </span>
                 </>
@@ -225,7 +229,7 @@ export default function ProductCard({ product, index = 0, layoutScope = 'card' }
                   <button
                     type="button"
                     onClick={() => setQuoteOpen(true)}
-                    className="flex h-10 items-center gap-1.5 rounded-full border border-cyan-400/50 bg-cyan-400/15 px-3.5 text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-400 hover:text-[#080F1B]"
+                    className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-cyan-400/50 bg-cyan-400/15 px-3.5 text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-400 hover:text-[#080F1B]"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     RFP
@@ -235,7 +239,7 @@ export default function ProductCard({ product, index = 0, layoutScope = 'card' }
                     type="button"
                     whileTap={{ scale: 0.92, y: 1 }}
                     onClick={() => addToCart(product.id, activeColor?.name || 'Standard')}
-                    className="group/btn relative flex h-10 items-center gap-1.5 rounded-full bg-[#00C8E8] pl-3.5 pr-4 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_18px_rgba(0,200,232,0.3)] transition-all duration-200 hover:brightness-105 hover:shadow-[0_0_25px_rgba(0,200,232,0.5)] active:translate-y-[1px]"
+                    className="group/btn relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#00C8E8] pl-3.5 pr-4 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_18px_rgba(0,200,232,0.3)] transition-all duration-200 hover:brightness-105 hover:shadow-[0_0_25px_rgba(0,200,232,0.5)] active:translate-y-[1px]"
                     aria-label={`Add ${product.name} to cart`}
                   >
                     <Plus className="h-4 w-4 transition-transform duration-300 group-hover/btn:rotate-90" />

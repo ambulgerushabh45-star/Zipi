@@ -6,11 +6,11 @@ import { PRODUCTS, getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import { useShop } from '@/hooks/useShop';
 import DroneRender from './DroneRender';
-export default function CinematicShowcase({ productId = 'aegis-mk4', initialProduct, onClose, }) {
+export default function CinematicShowcase({ productId = 'recon-raven', initialProduct, onClose, }) {
     const navigate = useNavigate();
     const { addToCart, notify } = useShop();
-    const [currentId, setCurrentId] = useState(initialProduct?.id || productId || 'aegis-mk4');
-    const product = getProduct(currentId) || initialProduct || PRODUCTS[0];
+    const [currentId, setCurrentId] = useState(initialProduct?.id || productId || 'recon-raven');
+    const product = getProduct(currentId) || PRODUCTS.find((item) => item.id === initialProduct?.id) || PRODUCTS[0];
     const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || 'Standard');
     const [activeFeature, setActiveFeature] = useState('shooting');
     const [viewMode, setViewMode] = useState('tactical');

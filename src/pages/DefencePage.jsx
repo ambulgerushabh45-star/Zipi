@@ -43,7 +43,7 @@ const DEFENCE_MISSIONS = [
     tagline: 'High-altitude loiter with dual daylight EO and radiometric FLIR thermal sensor feeds.',
     summary:
       'Engineered for 24/7 continuous perimeter and strategic infrastructure vigilance. Equipped with an optical zoom gimbal capable of monitoring wide corridors without acoustic compromise.',
-    droneId: 'aegis-mk4',
+    droneId: 'recon-raven',
     telemetry: {
       altitude: '2,400 M ASL',
       range: '25.0 KM LOS',
@@ -89,7 +89,7 @@ const DEFENCE_MISSIONS = [
       },
     ],
     matchedIds: {
-      drone: 'aegis-mk4',
+      drone: 'recon-raven',
       controller: 'rc-pro-tactical',
       gcs: 'gcs-portable-briefcase',
       avionics: 'datalink-air-mesh',
@@ -152,8 +152,8 @@ const DEFENCE_MISSIONS = [
     matchedIds: {
       drone: 'recon-raven',
       controller: 'rc-longrange-x',
-      gcs: 'gcs-dual-console',
-      avionics: 'datalink-micro-node',
+      gcs: 'gcs-portable-briefcase',
+      avionics: 'datalink-air-mesh',
     },
   },
   {
@@ -165,7 +165,7 @@ const DEFENCE_MISSIONS = [
     tagline: 'Scheduled autonomous patrols with perimeter anomaly alerts.',
     summary:
       'Engineered for continuous facility boundary monitoring, coastal patrols, and critical utility protection using non-weaponized sensor payloads.',
-    droneId: 'guardian-sentry',
+    droneId: 'recon-raven',
     telemetry: {
       altitude: '1,200 M ASL',
       range: '30.0 KM RELAY',
@@ -211,10 +211,10 @@ const DEFENCE_MISSIONS = [
       },
     ],
     matchedIds: {
-      drone: 'guardian-sentry',
-      controller: 'rc-swarm-nexus',
-      gcs: 'gcs-mobile-vehicle',
-      avionics: 'telemetry-satlink-leo',
+      drone: 'recon-raven',
+      controller: 'rc-pro-tactical',
+      gcs: 'gcs-portable-briefcase',
+      avionics: 'datalink-air-mesh',
     },
   },
   {
@@ -226,7 +226,7 @@ const DEFENCE_MISSIONS = [
     tagline: 'Thermal human body-heat detection and emergency lifeline payload delivery.',
     summary:
       'Built for mountain rescue, maritime emergency response, and disaster relief. Combines thermal survivor isolation with high-output spotlights and emergency supply drops.',
-    droneId: 'valkyrie-sar',
+    droneId: 'recon-raven',
     telemetry: {
       altitude: '3,800 M CEILING',
       range: '20.0 KM RELAY',
@@ -272,10 +272,10 @@ const DEFENCE_MISSIONS = [
       },
     ],
     matchedIds: {
-      drone: 'valkyrie-sar',
+      drone: 'recon-raven',
       controller: 'rc-pro-tactical',
-      gcs: 'gcs-field-rugged',
-      avionics: 'autopilot-vector-core',
+      gcs: 'gcs-portable-briefcase',
+      avionics: 'datalink-air-mesh',
     },
   },
 ];

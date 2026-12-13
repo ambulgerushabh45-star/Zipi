@@ -7,8 +7,8 @@ import { PrimaryButton, SecondaryButton } from '@/components/ui/Button';
 import { useShop } from '@/hooks/useShop';
 import { Reveal } from '@/components/motion';
 
-const FEATURED_DRONE_IDS = ['aegis-mk4', 'terra-spray-x40', 'recon-raven', 'guardian-sentry'];
-const FEATURED_CONTROLLER_IDS = ['rc-pro-tactical', 'rc-touch-lumina', 'rc-longrange-x'];
+const FEATURED_DRONE_IDS = ['recon-raven', 'terra-spray-x40'];
+const FEATURED_CONTROLLER_IDS = ['rc-pro-tactical', 'rc-longrange-x'];
 
 export default function FeaturedFleetSpotlight({ onOpenShowcase }) {
   const [activeTab, setActiveTab] = useState('drones'); // 'drones' | 'controllers'

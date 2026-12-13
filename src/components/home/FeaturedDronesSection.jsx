@@ -7,7 +7,7 @@ import { useShop } from '@/hooks/useShop';
 import { Reveal, Tilt } from '@/components/motion';
 import ProductCardImage from '@/components/product/ProductCardImage';
 
-const DRONE_IDS = ['aegis-mk4', 'terra-spray-x40', 'recon-raven', 'guardian-sentry'];
+const DRONE_IDS = ['recon-raven', 'terra-spray-x40'];
 
 export default function FeaturedDronesSection({ onOpenShowcase }) {
   const { cart = [], addToCart, compare = [], toggleCompare } = useShop();

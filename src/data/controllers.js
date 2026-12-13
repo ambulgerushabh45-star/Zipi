@@ -99,7 +99,6 @@ export const CONTROLLER_HOTSPOTS = {
 // PLACEHOLDER: confirm specs — mapping of which drones each controller supports.
 export const CONTROLLER_COMPATIBILITY = {
   'rc-pro-tactical': [
-    'aegis-mk4',
     'recon-raven',
     'guardian-sentry',
     'valkyrie-sar',
@@ -107,7 +106,6 @@ export const CONTROLLER_COMPATIBILITY = {
     'horizon-ultra',
   ],
   'rc-longrange-x': [
-    'aegis-mk4',
     'recon-raven',
     'guardian-sentry',
     'valkyrie-sar',
@@ -122,7 +120,7 @@ export const CONTROLLER_COMPATIBILITY = {
     'vista-4k',
   ],
   'rc-swarm-nexus': [
-    'aegis-mk4',
+    'recon-raven',
     'guardian-sentry',
     'terra-spray-x40',
     'agriscan-ndvi',
@@ -144,7 +142,7 @@ export const FINDER_QUESTIONS = [
     id: 'droneFocus',
     stepTitle: 'Which drone platform or fleet class will you pilot?',
     options: [
-      { id: 'isr', label: 'Defence & SAR Airframes', hint: 'Aegis MK-IV, Recon Raven, Valkyrie SAR' },
+      { id: 'isr', label: 'Defence & SAR Airframes', hint: 'Recon Raven V2, Valkyrie SAR' },
       { id: 'agri', label: 'Precision Agriculture Fleet', hint: 'Terra Spray X40, Agriscan NDVI, CropGuard' },
       { id: 'mapping', label: 'Industrial & Survey Platforms', hint: 'FieldMapper Aero-T, Apex Pro, Horizon Ultra' },
       { id: 'multi', label: 'Coordinated Multi-UAV Fleet', hint: 'Concurrent scout + patrol / spray ops' },

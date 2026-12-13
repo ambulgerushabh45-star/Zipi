@@ -1,13 +1,9 @@
 import React from 'react';
 // Map each drone product to its dedicated realistic transparent asset
 const PRODUCT_DRONE_ASSETS = {
-    'aegis-mk4': {
+    'recon-raven': {
         image: '/images/drones/hero-flagship.png',
         glow: 'rgba(0, 229, 255, 0.45)',
-    },
-    'recon-raven': {
-        image: '/images/drones/mavic-tactical.png',
-        glow: 'rgba(0, 229, 255, 0.35)',
     },
     'guardian-sentry': {
         image: '/images/drones/heavy-hex.png',

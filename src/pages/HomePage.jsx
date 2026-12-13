@@ -55,10 +55,9 @@ export default function HomePage({ onOpenShowcase, onReplayIntro, introActive = 
         title="Deployed in Mission-Critical Airspace."
         description="Explore flagship unmanned aerial platforms and controllers engineered for non-weaponized ISR observation and precision agriculture."
         productIds={[
-          'aegis-mk4',
+          'recon-raven',
           'terra-spray-x40',
           'rc-pro-tactical',
-          'recon-raven',
           'agriscan-ndvi',
           'gcs-portable-briefcase',
         ]}

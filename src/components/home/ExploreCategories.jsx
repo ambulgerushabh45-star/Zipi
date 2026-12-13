@@ -4,11 +4,11 @@ import { Link } from 'react-router-dom';
 import { CATEGORY_LABELS, PRODUCTS, getProduct } from '@/data/products';
 import SectionHeading from '@/components/common/SectionHeading';
 const CATEGORY_IMAGE_SOURCE = {
-    'uav-drones': 'aegis-mk4',
+    'uav-drones': 'recon-raven',
     controllers: 'rc-pro-tactical',
     gcs: 'gcs-portable-briefcase',
     avionics: 'datalink-air-mesh',
-    defence: 'aegis-mk4',
+    defence: 'recon-raven',
     agriculture: 'terra-spray-x40',
     commercial: 'apex-pro',
     camera: 'horizon-ultra',
@@ -46,7 +46,7 @@ export default function ExploreCategories({ showHeading = true }) {
             </>} description="From sovereign tactical security to rugged GCS consoles and encrypted datalinks, discover the complete unmanned ecosystem built for your operation."/>)}
       <div className={`grid gap-6 sm:grid-cols-2 lg:grid-cols-3 ${showHeading ? 'mt-14' : ''}`}>
         {CATEGORY_ORDER.map((category, i) => {
-            const sourceId = CATEGORY_IMAGE_SOURCE[category] || 'aegis-mk4';
+            const sourceId = CATEGORY_IMAGE_SOURCE[category] || 'recon-raven';
             const source = getProduct(sourceId) || PRODUCTS[0];
             const count = PRODUCTS.filter((p) => {
                 if (category === 'uav-drones')

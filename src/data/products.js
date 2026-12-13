@@ -40,12 +40,13 @@ export const HARDWARE_CATEGORIES = [
 ];
 const px = (id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1400`;
 const controllerProImage = `${import.meta.env.BASE_URL}product/zipi-controller-pro/main.webp/WhatsApp%20Image%202026-12-10%20at%2011.05.03%20PM.jpeg`;
-const RAW_PRODUCTS = [
+const PRODUCT_DATA = [
     // ==========================================
     // DEFENCE & TACTICAL SYSTEMS
     // ==========================================
     {
         id: 'aegis-mk4',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'defence',
         name: 'ZIPI Aegis Sentinel MK-IV',
@@ -119,6 +120,8 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'recon-raven',
+        published: true,
+        demo: true,
         hardwareType: 'drone',
         missionTag: 'defence',
         name: 'ZIPI Recon Raven V2',
@@ -129,8 +132,8 @@ const RAW_PRODUCTS = [
         price: 8900,
         rating: 4.95,
         reviewCount: 38,
-        image: px('6145874'),
-        gallery: [px('6145874'), px('17854251'), px('4141070')],
+        image: '/images/drones/mavic-tactical.png',
+        gallery: ['/images/drones/mavic-tactical.png', '/images/drones/hero-flagship.png'],
         colors: [
             { name: 'Radar-Absorbing Charcoal', hex: '#16191d' },
             { name: 'Night Urban Camo', hex: '#262d35' },
@@ -191,6 +194,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'guardian-sentry',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'defence',
         name: 'ZIPI Guardian Sentry-X',
@@ -263,6 +267,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'valkyrie-sar',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'defence',
         name: 'ZIPI Valkyrie SAR-9',
@@ -339,6 +344,8 @@ const RAW_PRODUCTS = [
     // ==========================================
     {
         id: 'terra-spray-x40',
+        published: true,
+        demo: true,
         hardwareType: 'drone',
         missionTag: 'agriculture',
         name: 'ZIPI Terra Spray X40',
@@ -411,6 +418,8 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'agriscan-ndvi',
+        published: true,
+        demo: true,
         hardwareType: 'drone',
         missionTag: 'agriculture',
         name: 'ZIPI Agriscan NDVI Pro',
@@ -483,6 +492,8 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'fieldmapper-aero',
+        published: true,
+        demo: true,
         hardwareType: 'drone',
         missionTag: 'agriculture',
         name: 'ZIPI FieldMapper Aero-T',
@@ -555,6 +566,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'cropguard-harvest',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'agriculture',
         name: 'ZIPI CropGuard Harvest-8',
@@ -629,6 +641,8 @@ const RAW_PRODUCTS = [
     // ==========================================
     {
         id: 'apex-pro',
+        published: true,
+        demo: true,
         hardwareType: 'drone',
         missionTag: 'commercial',
         name: 'ZIPI Apex Pro',
@@ -701,6 +715,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'horizon-ultra',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'commercial',
         name: 'ZIPI Horizon Ultra',
@@ -765,6 +780,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'vista-4k',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'commercial',
         name: 'ZIPI Vista 4K',
@@ -827,6 +843,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'nano-mini',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'commercial',
         name: 'ZIPI Nano Mini',
@@ -890,6 +907,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'storm-fpv',
+        published: false,
         hardwareType: 'drone',
         missionTag: 'commercial',
         name: 'ZIPI Storm FPV',
@@ -952,6 +970,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'power-hub',
+        published: false,
         hardwareType: 'accessory',
         missionTag: 'general',
         name: 'ZIPI Power Hub Pro',
@@ -1011,6 +1030,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'prop-guard',
+        published: false,
         hardwareType: 'accessory',
         missionTag: 'general',
         name: 'ZIPI ProGuard Carbon Blades',
@@ -1073,6 +1093,8 @@ const RAW_PRODUCTS = [
     // ==========================================
     {
         id: 'rc-pro-tactical',
+        published: true,
+        demo: true,
         name: 'ZIPI CommandPro RC-10',
         category: 'controllers',
         hardwareType: 'controller',
@@ -1146,6 +1168,8 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'rc-longrange-x',
+        published: true,
+        demo: true,
         name: 'ZIPI RangeMaster LR-30',
         category: 'controllers',
         hardwareType: 'controller',
@@ -1219,6 +1243,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'rc-touch-lumina',
+        published: false,
         name: 'ZIPI LuminaTouch X8',
         category: 'controllers',
         hardwareType: 'controller',
@@ -1292,6 +1317,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'rc-swarm-nexus',
+        published: false,
         name: 'ZIPI SwarmNexus Multi-UAV Commander',
         category: 'controllers',
         hardwareType: 'controller',
@@ -1366,6 +1392,8 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'zipi-controller-pro',
+        published: true,
+        demo: true,
         slug: 'zipi-controller-pro',
         name: 'ZIPI Controller Pro',
         category: 'controllers',
@@ -1390,7 +1418,7 @@ const RAW_PRODUCTS = [
             display: '5.5-inch, 1000 nits',
             transmissionRange: 'Up to 15 km (unobstructed)',
             batteryLife: 'Up to 4 hours',
-            compatibleDrones: 'ZIPI Aegis, Terra Spray and Recon series',
+            compatibleDrones: 'ZIPI Recon Raven V2, Terra Spray and Recon series',
             weight: '700 g',
             frequency: 'Dual-band 2.4 / 5.8 GHz',
             connectivity: 'Dual-band 2.4 / 5.8 GHz, USB-C, Wi-Fi',
@@ -1408,6 +1436,8 @@ const RAW_PRODUCTS = [
     // ==========================================
     {
         id: 'gcs-portable-briefcase',
+        published: true,
+        demo: true,
         name: 'ZIPI GCS-15 Mobile Pelican Briefcase',
         category: 'gcs',
         hardwareType: 'gcs',
@@ -1483,6 +1513,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'gcs-dual-console',
+        published: false,
         name: 'ZIPI CommandDesk Dual-24 Enterprise GCS',
         category: 'gcs',
         hardwareType: 'gcs',
@@ -1557,6 +1588,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'gcs-field-rugged',
+        published: false,
         name: 'ZIPI RuggedField GCS-10',
         category: 'gcs',
         hardwareType: 'gcs',
@@ -1630,6 +1662,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'gcs-mobile-vehicle',
+        published: false,
         name: 'ZIPI TacticalVan Mobile Hub Station',
         category: 'gcs',
         hardwareType: 'gcs',
@@ -1707,6 +1740,8 @@ const RAW_PRODUCTS = [
     // ==========================================
     {
         id: 'datalink-air-mesh',
+        published: true,
+        demo: true,
         name: 'ZIPI SkyMesh-X10 Tactical IP Radio',
         category: 'avionics',
         hardwareType: 'avionics',
@@ -1781,6 +1816,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'datalink-micro-node',
+        published: false,
         name: 'ZIPI MicroLink Ultra-LOS Datalink',
         category: 'avionics',
         hardwareType: 'avionics',
@@ -1854,6 +1890,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'telemetry-satlink-leo',
+        published: false,
         name: 'ZIPI SatCom Horizon LEO Telemetry Hub',
         category: 'avionics',
         hardwareType: 'avionics',
@@ -1929,6 +1966,7 @@ const RAW_PRODUCTS = [
     },
     {
         id: 'autopilot-vector-core',
+        published: false,
         name: 'ZIPI VectorCore-9 Flight Controller',
         category: 'avionics',
         hardwareType: 'avionics',
@@ -2005,10 +2043,10 @@ const RAW_PRODUCTS = [
 // TODO: Replace per-SKU placeholder arrays below with verified BOM, field-case, and pairing matrices from engineering docs.
 const COMPATIBLE_BY_TYPE = {
     drone: ['rc-pro-tactical', 'rc-longrange-x', 'gcs-portable-briefcase', 'datalink-air-mesh', 'autopilot-vector-core'],
-    controller: ['aegis-mk4', 'terra-spray-x40', 'recon-raven', 'datalink-air-mesh'],
-    gcs: ['aegis-mk4', 'guardian-sentry', 'datalink-air-mesh', 'telemetry-satlink-leo'],
-    avionics: ['aegis-mk4', 'terra-spray-x40', 'rc-pro-tactical', 'gcs-portable-briefcase'],
-    accessory: ['aegis-mk4', 'terra-spray-x40', 'apex-pro'],
+    controller: ['terra-spray-x40', 'recon-raven', 'datalink-air-mesh'],
+    gcs: ['recon-raven', 'guardian-sentry', 'datalink-air-mesh', 'telemetry-satlink-leo'],
+    avionics: ['recon-raven', 'terra-spray-x40', 'rc-pro-tactical', 'gcs-portable-briefcase'],
+    accessory: ['recon-raven', 'terra-spray-x40', 'apex-pro'],
 };
 
 function buildPlaceholderUseCases(product) {
@@ -2075,7 +2113,11 @@ function buildPlaceholderInTheBox(product) {
     ];
 }
 
-export const PRODUCTS = RAW_PRODUCTS.map((product) => {
+const PUBLISHED_PRODUCT_IDS = new Set(
+    PRODUCT_DATA.filter((product) => product.published !== false).map((product) => product.id),
+);
+
+export const ALL_PRODUCTS = PRODUCT_DATA.map((product) => {
     const hardwareType = product.hardwareType || 'drone';
     const derivedFeatures = Array.isArray(product.features) && product.features.length > 0
         ? product.features
@@ -2091,11 +2133,13 @@ export const PRODUCTS = RAW_PRODUCTS.map((product) => {
         features: derivedFeatures,
         useCases: product.useCases || buildPlaceholderUseCases(product),
         inTheBox: product.inTheBox || buildPlaceholderInTheBox(product),
-        compatibleWith: product.compatibleWith || (COMPATIBLE_BY_TYPE[hardwareType] || []).filter((cid) => cid !== product.id),
+        compatibleWith: (product.compatibleWith || COMPATIBLE_BY_TYPE[hardwareType] || [])
+            .filter((cid) => cid !== product.id && PUBLISHED_PRODUCT_IDS.has(cid)),
         stockStatus: product.stockStatus || (product.isQuoteRequired ? 'RFP / Made to Order' : 'In Stock — Ships in 24–48h'),
     };
 });
 
+export const PRODUCTS = ALL_PRODUCTS.filter((product) => product.published !== false);
 export const getProduct = (id) => PRODUCTS.find((p) => p.id === id);
 export const getProductsByCategory = (category) => PRODUCTS.filter((p) => p.category === category);
 export const getProductsByHardwareType = (type) => PRODUCTS.filter((p) => p.hardwareType === type);

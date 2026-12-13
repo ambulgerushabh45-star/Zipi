@@ -87,8 +87,8 @@ const AGRI_MISSIONS = [
     ],
     matchedIds: {
       drone: 'terra-spray-x40',
-      controller: 'rc-touch-lumina',
-      gcs: 'gcs-field-rugged',
+      controller: 'rc-pro-tactical',
+      gcs: 'gcs-portable-briefcase',
     },
   },
   {
@@ -145,7 +145,7 @@ const AGRI_MISSIONS = [
     ],
     matchedIds: {
       drone: 'agriscan-ndvi',
-      controller: 'rc-touch-lumina',
+      controller: 'rc-longrange-x',
       gcs: 'gcs-portable-briefcase',
     },
   },
@@ -204,7 +204,7 @@ const AGRI_MISSIONS = [
     matchedIds: {
       drone: 'fieldmapper-aero',
       controller: 'rc-longrange-x',
-      gcs: 'gcs-field-rugged',
+      gcs: 'gcs-portable-briefcase',
     },
   },
   {
@@ -215,7 +215,7 @@ const AGRI_MISSIONS = [
     tagline: 'Integrated scouting UAVs, sprayers, and daylight controllers.',
     summary:
       'Unifies multispectral scouting, prescription generation, and aerial application across large cooperative farms.',
-    droneId: 'cropguard-harvest',
+    droneId: 'agriscan-ndvi',
     telemetry: {
       sprayRate: 'MULTI-DRONE C2',
       swathWidth: 'DUAL SWATH',
@@ -260,9 +260,9 @@ const AGRI_MISSIONS = [
       },
     ],
     matchedIds: {
-      drone: 'cropguard-harvest',
-      controller: 'rc-swarm-nexus',
-      gcs: 'gcs-dual-console',
+      drone: 'agriscan-ndvi',
+      controller: 'rc-longrange-x',
+      gcs: 'gcs-portable-briefcase',
     },
   },
 ];

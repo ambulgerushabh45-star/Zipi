@@ -55,7 +55,7 @@ export default function ShowcasePage() {
   const location = useLocation();
   const { addToCart, wishlist, toggleWishlist, compare, toggleCompare, notify } = useShop();
 
-  const product = getProduct(id || 'aegis-mk4') || PRODUCTS[0];
+  const product = getProduct(id || 'recon-raven') || PRODUCTS[0];
   useDocumentTitle(product.name);
 
   const isDrone = !product.hardwareType || product.hardwareType === 'drone';

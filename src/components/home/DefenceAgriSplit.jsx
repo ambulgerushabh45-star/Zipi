@@ -188,11 +188,11 @@ export default function DefenceAgriSplit({ onOpenShowcase }) {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onOpenShowcase('aegis-mk4');
+                      onOpenShowcase('recon-raven');
                     }}
                     className="btn-mission-ghost min-h-[44px]"
                   >
-                    Inspect Aegis MK-IV
+                    Inspect Recon Raven V2
                   </button>
                 )}
               </div>

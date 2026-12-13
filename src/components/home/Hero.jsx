@@ -33,8 +33,8 @@ const HERO_MODES = {
   defence: {
     id: 'defence',
     tag: '01 // ISR DEFENCE',
-    productName: 'AEGIS SENTINEL MK-IV',
-    productId: 'aegis-mk4',
+    productName: 'RECON RAVEN V2',
+    productId: 'recon-raven',
     image: '/images/drones/hero-flagship.png',
     badge: 'DEFENCE & SECURITY // NON-WEAPONIZED ISR',
     headlineAction: 'Serve.',
@@ -646,7 +646,7 @@ export default function Hero({ onOpenShowcase }) {
                     <Sparkles className="h-7 w-7 text-cyan-300" />
                   </div>
                   <div className="flex justify-between font-mono text-[11px] text-[#94a3b8]">
-                    <span>AEGIS MK-IV // NON-WEAPONIZED ISR</span>
+                    <span>RECON RAVEN V2 // NON-WEAPONIZED ISR</span>
                     <span>ENCRYPTION: AES-256 LOCKED</span>
                   </div>
                 </div>
@@ -665,7 +665,7 @@ export default function Hero({ onOpenShowcase }) {
                   type="button"
                   onClick={() => {
                     setDemoModalOpen(false);
-                    onOpenShowcase?.('aegis-mk4');
+                    onOpenShowcase?.('recon-raven');
                   }}
                   className="btn-mission-primary min-h-[44px]"
                 >

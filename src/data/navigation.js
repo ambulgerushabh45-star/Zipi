@@ -21,14 +21,7 @@ export const NAV_ITEMS = [
           to: '/products?category=uav-drones',
           tagline: 'Complete certified fleet of non-weaponized ISR and precision agricultural airframes',
           badge: 'Fleet',
-          thumbnail: productImage('aegis-mk4'),
-        },
-        {
-          label: 'Aegis Sentinel MK-IV',
-          to: '/product/aegis-mk4',
-          tagline: 'Flagship non-weaponized tactical ISR with 40x optical zoom & FLIR thermal core',
-          badge: 'Flagship',
-          thumbnail: '/images/drones/hero-flagship.png',
+          thumbnail: productImage('recon-raven'),
         },
         {
           label: 'Terra Spray X-40',
@@ -213,4 +206,15 @@ export const NAV_ITEMS = [
     label: 'Contact',
     to: '/contact',
   },
-];
+].map((item) => item.menu
+  ? {
+    ...item,
+    menu: {
+      ...item.menu,
+      links: item.menu.links.filter((link) => {
+        const productId = link.to.match(/^\/product\/([^/?#]+)/)?.[1];
+        return !productId || PRODUCTS.some((product) => product.id === productId);
+      }),
+    },
+  }
+  : item);
