@@ -37,8 +37,10 @@ const [
   { default: express },
   { default: helmet },
   { default: mongoose },
+  { default: cookieParser },
   { default: inquiryRoutes },
   { default: orderRoutes },
+  { default: authRoutes },
   { default: Inquiry },
   { default: Order },
   { default: Product },
@@ -48,8 +50,10 @@ const [
   import('express'),
   import('helmet'),
   import('mongoose'),
+  import('cookie-parser'),
   import('./routes/inquiries.js'),
   import('./routes/orders.js'),
+  import('./routes/auth.js'),
   import('./models/Inquiry.js'),
   import('./models/Order.js'),
   import('./models/Product.js'),
@@ -110,6 +114,7 @@ app.use(
 );
 
 app.use(express.json({ limit: '50kb' }));
+app.use(cookieParser());
 
 // JSON parse and body-limit error handling
 app.use((err, _req, res, next) => {
@@ -137,6 +142,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api', inquiryRoutes);
 app.use('/api', orderRoutes);
+app.use('/api/auth', authRoutes);
 
 async function connectWithRetries() {
   let lastError;
