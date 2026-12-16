@@ -63,7 +63,7 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <motion.div
         className="absolute inset-0 bg-black/80 backdrop-blur-md"
         initial={{ opacity: 0 }}
@@ -92,14 +92,14 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
         </button>
 
         {/* Left Column: Gallery with Hover Zoom + Hotspots / 3D Switcher */}
-        <div className="relative flex flex-col justify-between bg-[#050b14]/70 p-5 sm:p-6 md:col-span-6 border-b md:border-b-0 md:border-r border-white/10">
+        <div className="relative flex min-w-0 flex-col justify-between bg-[#050b14]/70 p-5 sm:p-6 md:col-span-6 border-b md:border-b-0 md:border-r border-white/10">
           {isDrone && (
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#101B2B] p-1">
+            <div className="mb-3 flex max-w-full flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex max-w-full rounded-xl border border-white/10 bg-[#101B2B] p-1">
                 <button
                   type="button"
                   onClick={() => setViewMode('gallery')}
-                  className={`rounded-lg px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                     viewMode === 'gallery'
                       ? 'bg-[#00C8E8] text-[#080F1B]'
                       : 'text-[#AAB7C6] hover:text-white'
@@ -110,7 +110,7 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
                 <button
                   type="button"
                   onClick={() => setViewMode('3d')}
-                  className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                     viewMode === '3d'
                       ? 'bg-[#00C8E8] text-[#080F1B]'
                       : 'text-[#AAB7C6] hover:text-white'
@@ -120,7 +120,7 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
                   360° 3D
                 </button>
               </div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-400/70">
+              <span className="shrink-0 font-mono text-[10px] uppercase tracking-widest text-cyan-400/70">
                 SKU: {product.id.toUpperCase()}
               </span>
             </div>
@@ -134,7 +134,7 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
         </div>
 
         {/* Right Column: Info, Tabs, Swatches & Procurement Actions */}
-        <div className="flex flex-col justify-between p-6 sm:p-7 md:col-span-6">
+        <div className="flex min-w-0 flex-col justify-between p-6 sm:p-7 md:col-span-6">
           <div>
             <div className="flex flex-wrap items-center gap-2 pr-10">
               <span className="rounded-full border border-cyan-500/40 bg-cyan-950/60 px-3 py-0.5 font-mono text-[10px] uppercase tracking-widest text-cyan-300">
@@ -165,13 +165,13 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
 
             {/* Quick Tabs: Specs | Features | In Box */}
             <div className="mt-5">
-              <div className="flex items-center gap-4 border-b border-white/10 mb-3">
+              <div className="no-scrollbar flex min-w-0 max-w-full snap-x snap-mandatory items-center gap-4 overflow-x-auto border-b border-white/10 mb-3">
                 {QUICK_TABS.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`pb-2 font-mono text-[11px] font-bold uppercase tracking-wider border-b-2 transition ${
+                    className={`shrink-0 snap-start whitespace-nowrap pb-2 font-mono text-[11px] font-bold uppercase tracking-wider border-b-2 transition ${
                       activeTab === t.id
                         ? 'border-[#00C8E8] text-[#00C8E8]'
                         : 'border-transparent text-[#AAB7C6] hover:text-white'

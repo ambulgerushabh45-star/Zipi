@@ -118,7 +118,7 @@ export default function Navbar({ onOpenCart, introActive = false }) {
     <>
       <header
         ref={headerRef}
-        className={`fixed inset-x-0 top-0 z-50 border-b border-[#AAB7C6]/20 bg-[#080F1B]/95 text-[#F5F8FC] shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-md transition-colors duration-300 ${
+        className={`fixed inset-x-0 top-0 z-50 border-b border-[#AAB7C6]/20 bg-[#080F1B]/95 pt-[env(safe-area-inset-top)] text-[#F5F8FC] shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-md transition-colors duration-300 ${
           activeId ? 'bg-[#080F1B]/98 shadow-[0_16px_45px_rgba(0,0,0,0.6)]' : ''
         }`}
       >
@@ -152,7 +152,7 @@ export default function Navbar({ onOpenCart, introActive = false }) {
         </div>
 
         <div
-          className={`mx-auto flex max-w-[1440px] items-center gap-3 sm:gap-5 px-4 sm:px-8 transition-[height] duration-200 ${
+          className={`mx-auto flex max-w-[1440px] items-center gap-3 sm:gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] transition-[height] duration-200 ${
             scrolled ? 'h-16' : 'h-20'
           }`}
         >

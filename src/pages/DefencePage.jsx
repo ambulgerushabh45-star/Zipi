@@ -416,7 +416,7 @@ export default function DefencePage({ onOpenShowcase }) {
           <div
             role="tablist"
             aria-label="Defence mission profiles"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/10 pb-1"
+            className="no-scrollbar flex min-w-0 w-full max-w-full snap-x snap-mandatory items-center gap-2 overflow-x-auto border-b border-white/10 pb-1 scroll-px-2"
           >
             {DEFENCE_MISSIONS.map((mission) => {
               const selected = activeMission.id === mission.id;
@@ -427,7 +427,7 @@ export default function DefencePage({ onOpenShowcase }) {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => handleSelectMission(mission.id)}
-                  className={`relative min-h-[44px] whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${
+                  className={`relative min-h-[44px] shrink-0 snap-start whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${
                     selected ? 'text-[#60a5fa] font-bold' : 'text-[#94a3b8] hover:text-[#f1f5f9]'
                   }`}
                 >

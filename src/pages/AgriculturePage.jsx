@@ -393,7 +393,7 @@ export default function AgriculturePage({ onOpenShowcase }) {
           <div
             role="tablist"
             aria-label="Agriculture missions"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/10 pb-1"
+            className="no-scrollbar flex min-w-0 w-full max-w-full snap-x snap-mandatory items-center gap-2 overflow-x-auto border-b border-white/10 pb-1 scroll-px-2"
           >
             {AGRI_MISSIONS.map((mission) => {
               const selected = activeMission.id === mission.id;
@@ -407,7 +407,7 @@ export default function AgriculturePage({ onOpenShowcase }) {
                     setSelectedMissionId(mission.id);
                     setSelectedCapabilityKey('variable-rate');
                   }}
-                  className={`relative min-h-[44px] whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] ${
+                  className={`relative min-h-[44px] shrink-0 snap-start whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#4ade80] ${
                     selected ? 'text-[#4ade80] font-bold' : 'text-[#94a3b8] hover:text-[#f1f5f9]'
                   }`}
                 >

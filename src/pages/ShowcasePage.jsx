@@ -373,19 +373,19 @@ export default function ShowcasePage() {
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#00C8FF] px-4 text-xs font-bold uppercase tracking-wider text-[#07111F] shadow-[0_0_18px_rgba(0,200,255,0.4)] transition hover:bg-cyan-300"
+                  className="flex min-w-0 flex-1 h-11 items-center justify-center gap-2 rounded-xl bg-[#00C8FF] px-4 text-xs font-bold uppercase tracking-wider text-[#07111F] shadow-[0_0_18px_rgba(0,200,255,0.4)] transition hover:bg-cyan-300"
                 >
-                  <Zap className="h-3.5 w-3.5 fill-current" />
-                  <span>Buy Now</span>
+                  <Zap className="h-3.5 w-3.5 fill-current flex-shrink-0" />
+                  <span className="whitespace-nowrap truncate">Buy Now</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setQuoteModalOpen(true)}
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-400 hover:text-[#080F1B] transition"
+                  className="flex min-w-0 flex-1 h-11 items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-400 hover:text-[#080F1B] transition"
                 >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>Request Quote / RFP</span>
+                  <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="whitespace-nowrap truncate">Request Quote / RFP</span>
                 </button>
               </div>
 
@@ -449,7 +449,7 @@ export default function ShowcasePage() {
           <div
             role="tablist"
             aria-label="Product details tabs"
-            className="flex items-center gap-5 border-b border-white/10 mb-8 overflow-x-auto no-scrollbar"
+            className="no-scrollbar flex min-w-0 w-full max-w-full snap-x snap-mandatory items-center gap-5 overflow-x-auto border-b border-white/10 mb-8 scroll-px-4"
           >
             {DETAIL_TABS.map((t) => {
               const active = specTab === t.id;
@@ -460,7 +460,7 @@ export default function ShowcasePage() {
                   aria-selected={active}
                   key={t.id}
                   onClick={() => setSpecTab(t.id)}
-                  className={`relative pb-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
+                  className={`relative shrink-0 snap-start pb-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
                     active ? 'text-[#f1f5f9]' : 'text-[#94a3b8] hover:text-[#f1f5f9]'
                   }`}
                 >

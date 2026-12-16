@@ -13,6 +13,7 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
     const product = getProduct(currentId) || PRODUCTS.find((item) => item.id === initialProduct?.id) || PRODUCTS[0];
     const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || 'Standard');
     const [activeFeature, setActiveFeature] = useState('shooting');
+    const [mobileFeature, setMobileFeature] = useState(null);
     const [viewMode, setViewMode] = useState('tactical');
     const [specsModalOpen, setSpecsModalOpen] = useState(false);
     const [quoteModalOpen, setQuoteModalOpen] = useState(false);
@@ -101,20 +102,27 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
             ? 'bg-cyan-400 text-black shadow-[0_0_24px_rgba(0,229,255,0.7)]'
             : 'bg-sky-400 text-black shadow-[0_0_24px_rgba(56,189,248,0.7)]';
     const features = product.showcaseFeatures;
-    return (<div onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} className="relative inset-0 min-h-screen w-full bg-black text-white overflow-hidden flex flex-col justify-between select-none" style={{ perspective: 1200 }}>
+    const mobileFeatures = [
+        { id: 'shooting', label: 'Shooting Functions', data: features.shooting, x: '23%', y: '34%' },
+        { id: 'stabilization', label: 'Advanced Stabilization', data: features.stabilization, x: '77%', y: '34%' },
+        { id: 'quality', label: 'Premium Quality', data: features.quality, x: '23%', y: '68%' },
+        { id: 'control', label: 'Remote Control', data: features.control, x: '77%', y: '68%' },
+    ];
+    const activeMobileFeature = mobileFeatures.find((feature) => feature.id === mobileFeature);
+    return (<div onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} className="relative inset-0 min-h-[100svh] w-full bg-black text-white overflow-x-hidden overflow-y-auto md:min-h-screen md:overflow-hidden flex flex-col justify-between select-none" style={{ perspective: 1200 }}>
       {/* Dynamic Atmospheric Spotlights */}
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[800px] -translate-x-1/2 rounded-full blur-[140px] opacity-40 transition-colors duration-700" style={{ backgroundColor: accentGlow }}/>
       <div className="pointer-events-none absolute -bottom-32 left-1/2 h-[450px] w-[900px] -translate-x-1/2 rounded-full blur-[160px] opacity-30 transition-colors duration-700" style={{ backgroundColor: accentGlow }}/>
 
       {/* TOP HEADER BAR */}
-      <header className="relative z-30 mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-6 md:px-10">
-        <div className="flex items-center gap-4">
+      <header className="relative z-30 mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pl-[max(2.5rem,env(safe-area-inset-left))] md:pr-[max(2.5rem,env(safe-area-inset-right))] md:pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-6">
+        <div className="flex min-w-0 items-center gap-2 md:gap-4">
           <button onClick={() => {
             if (onClose)
                 onClose();
             else
                 navigate(-1);
-        }} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white/80 backdrop-blur transition-all duration-300 hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label="Back to catalog">
+        }} className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold uppercase tracking-widest text-white/80 backdrop-blur transition-all duration-300 hover:border-white/40 hover:bg-white/10 hover:text-white md:px-4" aria-label="Back to catalog">
             <ChevronLeft className="h-4 w-4"/>
             <span>Catalog</span>
           </button>
@@ -128,7 +136,7 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
         </div>
 
         {/* View mode toggle (3D CAD Blueprint vs Real Field Photo) */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1 md:gap-3">
           <div className="hidden md:flex items-center rounded-full border border-white/15 bg-white/5 p-1 backdrop-blur">
             <button onClick={() => setViewMode('tactical')} className={`rounded-full px-3.5 py-1 text-xs font-semibold uppercase tracking-wider transition-all duration-300 ${viewMode === 'tactical'
             ? 'bg-white text-black shadow-md'
@@ -142,9 +150,9 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
             </button>
           </div>
 
-          <button onClick={() => setSpecsModalOpen(true)} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white/80 backdrop-blur transition-all duration-300 hover:border-white/40 hover:bg-white/10">
+          <button onClick={() => setSpecsModalOpen(true)} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold uppercase tracking-widest text-white/80 backdrop-blur transition-all duration-300 hover:border-white/40 hover:bg-white/10 md:px-4">
             <Sliders className="h-3.5 w-3.5"/>
-            <span className="hidden sm:inline">Specs Sheet</span>
+            <span className="hidden md:inline">Specs Sheet</span>
           </button>
 
           <button onClick={handleShare} className="rounded-full border border-white/15 bg-white/5 p-2.5 text-white/80 backdrop-blur transition hover:bg-white/15 hover:text-white" aria-label="Share">
@@ -158,7 +166,7 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
       </header>
 
       {/* CENTER STAGE: HUGE BACKGROUND NAME + DRONE + 4 INTERACTIVE ICONS */}
-      <div className="relative flex flex-1 items-center justify-center px-4 sm:px-8">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-3 py-4 sm:px-8 md:flex-row md:gap-0 md:py-0">
         {/* HUGE UPPERCASE PRODUCT NAME BEHIND THE DRONE */}
         <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-center overflow-hidden z-0">
           <motion.h1 key={product.name} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, ease: 'easeOut' }} className="whitespace-nowrap font-display text-[11vw] font-black uppercase tracking-[0.08em] text-neutral-800/60 select-none text-center" style={{ textShadow: '0 0 60px rgba(0,0,0,0.9)' }}>
@@ -167,43 +175,120 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
         </div>
 
         {/* 3D PARALLAX & FLOATING DRONE CONTAINER */}
-        <motion.div style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }} className="relative z-10 flex w-full max-w-4xl flex-col items-center justify-center animate-float py-8">
+        <div className="relative z-10 flex w-full min-w-0 max-w-4xl flex-col items-center">
+        <motion.div style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }} className="relative flex w-full min-w-0 flex-col items-center justify-center animate-float py-2 md:py-8">
           {/* Transparent Realistic Drone Render */}
           <motion.div key={`${product.id}-${viewMode}`} initial={{ opacity: 0, y: 30, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -20, scale: 0.95 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} className="w-full">
-            <DroneRender product={product} selectedColor={activeColorObj?.hex} viewMode={viewMode} className="w-full"/>
+            <div className="relative w-full min-w-0">
+              <DroneRender product={product} selectedColor={activeColorObj?.hex} viewMode={viewMode} className="w-full"/>
+              <div className="absolute inset-0 z-20 md:hidden">
+                {mobileFeatures.map((feature, index) => (
+                  <button
+                    key={feature.id}
+                    type="button"
+                    onClick={() => setMobileFeature(feature.id)}
+                    aria-label={`Show ${feature.label} details`}
+                    aria-pressed={mobileFeature === feature.id}
+                    style={{ left: feature.x, top: feature.y }}
+                    className={`absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-xs font-bold shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                      mobileFeature === feature.id
+                        ? 'border-cyan-300 bg-cyan-400 text-black'
+                        : 'border-white/70 bg-black/80 text-white'
+                    }`}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+              </div>
+            </div>
           </motion.div>
 
           {/* Ground reflection specular glow */}
-          <div className="pointer-events-none -mt-10 h-10 w-3/4 rounded-full blur-xl opacity-40 transition-colors duration-700" style={{ backgroundColor: accentGlow }}/>
+          <div className="pointer-events-none -mt-6 h-8 w-3/4 rounded-full blur-xl opacity-40 transition-colors duration-700 md:-mt-10 md:h-10" style={{ backgroundColor: accentGlow }}/>
         </motion.div>
+        <div className="no-scrollbar flex min-h-[44px] w-full max-w-full snap-x snap-mandatory items-center gap-2 overflow-x-auto px-1 pb-1 md:hidden">
+          {mobileFeatures.map((feature, index) => (
+            <button
+              key={feature.id}
+              type="button"
+              onClick={() => setMobileFeature(feature.id)}
+              aria-pressed={mobileFeature === feature.id}
+              className={`flex min-h-[44px] shrink-0 snap-start items-center gap-2 rounded-full border px-3 text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${
+                mobileFeature === feature.id
+                  ? 'border-cyan-300 bg-cyan-400/20 text-cyan-100'
+                  : 'border-white/15 bg-white/5 text-white/75'
+              }`}
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 font-mono text-[10px]">
+                {index + 1}
+              </span>
+              {feature.label}
+            </button>
+          ))}
+        </div>
+        {activeMobileFeature && (
+          <div
+            aria-live="polite"
+            className="mt-1 w-full min-w-0 rounded-2xl border border-white/15 bg-neutral-950/90 p-4 shadow-xl md:hidden"
+          >
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-widest text-cyan-300">
+                {activeMobileFeature.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFeature(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/70"
+                aria-label="Close feature details"
+              >
+                <X className="h-4 w-4"/>
+              </button>
+            </div>
+            <h3 className="break-words font-display text-sm font-bold text-white">
+              {activeMobileFeature.data.shortDesc}
+            </h3>
+            <p className="mt-2 break-words text-xs leading-relaxed text-white/70">
+              {activeMobileFeature.data.detail}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+              <span className="text-[10px] uppercase tracking-wider text-white/50">
+                {activeMobileFeature.data.metricLabel}
+              </span>
+              <span className="font-mono text-sm font-bold text-cyan-300">
+                {activeMobileFeature.data.metric}
+              </span>
+            </div>
+          </div>
+        )}
+        </div>
 
         {/* FOUR INTERACTIVE FEATURE ICONS AROUND THE DRONE */}
         {/* 1. TOP-LEFT: SHOOTING FUNCTIONS */}
-        <div className="absolute left-6 top-8 sm:left-12 sm:top-14 md:left-20 md:top-20 z-20">
+        <div className="absolute left-6 top-8 z-20 hidden md:block md:left-20 md:top-20">
           <FeatureHotspot title="Shooting Functions" icon={<Camera className="h-5 w-5"/>} data={features.shooting} isActive={activeFeature === 'shooting'} onSelect={() => setActiveFeature('shooting')} accentClass={accentActiveBg} positionClass="origin-top-left"/>
         </div>
 
         {/* 2. TOP-RIGHT: ADVANCED STABILIZATION */}
-        <div className="absolute right-6 top-8 sm:right-12 sm:top-14 md:right-20 md:top-20 z-20">
+        <div className="absolute right-6 top-8 z-20 hidden md:block md:right-20 md:top-20">
           <FeatureHotspot title="Advanced Stabilization" icon={<Compass className="h-5 w-5"/>} data={features.stabilization} isActive={activeFeature === 'stabilization'} onSelect={() => setActiveFeature('stabilization')} accentClass={accentActiveBg} positionClass="origin-top-right right-0"/>
         </div>
 
         {/* 3. BOTTOM-LEFT: PREMIUM QUALITY */}
-        <div className="absolute left-6 bottom-28 sm:left-12 sm:bottom-28 md:left-20 md:bottom-28 z-20">
+        <div className="absolute bottom-28 left-6 z-20 hidden md:block md:left-20">
           <FeatureHotspot title="Premium Quality" icon={<ShieldCheck className="h-5 w-5"/>} data={features.quality} isActive={activeFeature === 'quality'} onSelect={() => setActiveFeature('quality')} accentClass={accentActiveBg} positionClass="origin-bottom-left bottom-0"/>
         </div>
 
         {/* 4. BOTTOM-RIGHT: REMOTE CONTROL */}
-        <div className="absolute right-6 bottom-28 sm:right-12 sm:bottom-28 md:right-20 md:bottom-28 z-20">
+        <div className="absolute bottom-28 right-6 z-20 hidden md:block md:right-20">
           <FeatureHotspot title="Remote Control" icon={<Radio className="h-5 w-5"/>} data={features.control} isActive={activeFeature === 'control'} onSelect={() => setActiveFeature('control')} accentClass={accentActiveBg} positionClass="origin-bottom-right bottom-0 right-0"/>
         </div>
       </div>
 
       {/* BOTTOM CONTROL & TELEMETRY PANEL */}
-      <footer className="relative z-30 mx-auto w-full max-w-7xl border-t border-white/10 bg-black/60 backdrop-blur-xl px-6 py-6 md:px-10">
-        <div className="grid gap-6 md:grid-cols-12 md:items-center">
+      <footer className="relative z-30 mx-auto w-full max-w-7xl border-t border-white/10 bg-black/60 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:pl-[max(2.5rem,env(safe-area-inset-left))] md:pr-[max(2.5rem,env(safe-area-inset-right))] md:pt-6 md:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="grid min-w-0 gap-4 md:grid-cols-12 md:items-center md:gap-6">
           {/* PRODUCT INFO & PRICE */}
-          <div className="md:col-span-5">
+          <div className="min-w-0 md:col-span-5">
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-400">
                 {product.category}
@@ -212,85 +297,85 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
                   {product.badge}
                 </span>)}
             </div>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h2 title={product.name} className="mt-1 line-clamp-2 break-words font-display text-[clamp(1.5rem,5vw,1.875rem)] font-bold tracking-tight text-white md:text-3xl">
               {product.name}
             </h2>
-            <p className="mt-1 max-w-md text-xs sm:text-sm text-white/60 line-clamp-1">
+            <p title={product.tagline} className="mt-1 max-w-md text-xs sm:text-sm text-white/60 line-clamp-1">
               {product.tagline}
             </p>
 
             {/* COLORWAY SWITCHER */}
-            {product.colors.length > 1 && (<div className="mt-3 flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wider text-white/50">Finish:</span>
-                <div className="flex gap-1.5">
+            {product.colors.length > 1 && (<div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
+                <span className="shrink-0 text-[11px] uppercase tracking-wider text-white/50">Finish:</span>
+                <div className="flex max-w-full flex-wrap gap-1.5 md:flex-nowrap">
                   {product.colors.map((color) => (<button key={color.name} onClick={() => setSelectedColor(color.name)} aria-label={color.name} title={color.name} className={`h-5 w-5 rounded-full border-2 transition-transform ${selectedColor === color.name
                     ? 'border-cyan-400 scale-125'
                     : 'border-white/30 hover:scale-110'}`} style={{ backgroundColor: color.hex }}/>))}
                 </div>
-                <span className="text-xs text-white/70 font-mono ml-1">{selectedColor}</span>
+                <span title={selectedColor} className="ml-1 max-w-[45vw] truncate font-mono text-xs text-white/70 md:max-w-none md:overflow-visible md:whitespace-normal">{selectedColor}</span>
               </div>)}
           </div>
 
           {/* TELEMETRY QUICK SPECS ADAPTED TO HARDWARE TYPE */}
-          <div className="grid grid-cols-3 gap-2.5 md:col-span-4">
+          <div className="grid min-w-0 grid-cols-3 gap-1.5 md:col-span-4 md:gap-2.5">
             {product.hardwareType === 'controller' ? (<>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Display</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.display || '7" 2000-Nit'}</p>
+                  <p title={product.specs.display || '7" 2000-Nit'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.display || '7" 2000-Nit'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">RF Range</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.transmissionRange || '15 km LOS'}</p>
+                  <p title={product.specs.transmissionRange || '15 km LOS'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.transmissionRange || '15 km LOS'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Battery Life</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.batteryLife || '8.5 Hours'}</p>
+                  <p title={product.specs.batteryLife || '8.5 Hours'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.batteryLife || '8.5 Hours'}</p>
                 </div>
               </>) : product.hardwareType === 'gcs' ? (<>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Screen</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.screenSize || 'Dual 24" 4K'}</p>
+                  <p title={product.specs.screenSize || 'Dual 24" 4K'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.screenSize || 'Dual 24" 4K'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Processor</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.processor?.split(' ')[0] || 'Intel Core i7'}</p>
+                  <p title={product.specs.processor || 'Intel Core i7'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.processor?.split(' ')[0] || 'Intel Core i7'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Enclosure</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.ingressProtection || 'IP67 Sealed'}</p>
+                  <p title={product.specs.ingressProtection || 'IP67 Sealed'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.ingressProtection || 'IP67 Sealed'}</p>
                 </div>
               </>) : product.hardwareType === 'avionics' ? (<>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Throughput</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.dataRate?.split(' ')[0] || '30 Mbps'}</p>
+                  <p title={product.specs.dataRate || '30 Mbps'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.dataRate?.split(' ')[0] || '30 Mbps'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Latency</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.latency || '< 12 ms'}</p>
+                  <p title={product.specs.latency || '< 12 ms'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.latency || '< 12 ms'}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Weight</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.weight || '185 g'}</p>
+                  <p title={product.specs.weight || '185 g'} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.weight || '185 g'}</p>
                 </div>
               </>) : (<>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Flight Time</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.flightTime}</p>
+                  <p title={product.specs.flightTime} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.flightTime}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Max Range</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.range}</p>
+                  <p title={product.specs.range} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.range}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
                   <p className="text-[9px] uppercase tracking-wider text-white/50 font-mono">Max Speed</p>
-                  <p className="font-display text-xs sm:text-sm font-bold text-white truncate">{product.specs.maxSpeed}</p>
+                  <p title={product.specs.maxSpeed} className="truncate font-display text-[clamp(0.625rem,2.8vw,0.875rem)] font-bold text-white md:text-sm">{product.specs.maxSpeed}</p>
                 </div>
               </>)}
           </div>
 
           {/* PRICING & ACTIONS */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end md:col-span-3">
-            <div className="text-right sm:text-left md:text-right">
+          <div className="flex min-w-0 flex-col gap-2 md:col-span-3 md:flex-row md:items-center md:justify-end">
+            <div className="text-left md:text-right">
               {product.originalPrice && (<span className="text-xs text-white/40 line-through mr-2 font-mono">
                   {formatPrice(product.originalPrice, product.currency)}
                 </span>)}
@@ -299,15 +384,15 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {product.isQuoteRequired ? (<button onClick={() => setQuoteModalOpen(true)} className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full border border-cyan-400 bg-cyan-950/70 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-400 hover:text-black transition">
+            <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
+              {product.isQuoteRequired ? (<button onClick={() => setQuoteModalOpen(true)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-cyan-400 bg-cyan-950/70 px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-400 hover:text-black transition md:flex-none md:px-4">
                   <FileText className="h-3.5 w-3.5"/>
                   <span>Request Quote</span>
-                </button>) : (<button onClick={handleAddToCart} className="flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-all duration-300 hover:bg-white/20 active:scale-95" aria-label={`Add ${product.name} to cart`}>
+                </button>) : (<button onClick={handleAddToCart} className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-all duration-300 hover:bg-white/20 active:scale-95 md:flex-none md:px-4" aria-label={`Add ${product.name} to cart`}>
                   <ShoppingBag className="h-3.5 w-3.5"/>
                   Add
                 </button>)}
-              <button onClick={handleBuyNow} className={`flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-300 active:scale-95 ${accentActiveBg}`} aria-label="Buy now">
+              <button onClick={handleBuyNow} className={`flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-300 active:scale-95 md:flex-none md:px-4 ${accentActiveBg}`} aria-label="Buy now">
                 <Zap className="h-3.5 w-3.5 fill-current"/>
                 Buy
               </button>
@@ -316,12 +401,12 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
         </div>
 
         {/* DRONE SELECTOR CAROUSEL MINI THUMBNAILS */}
-        <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        {PRODUCTS.length > 1 && <div className="mt-5 flex min-w-0 flex-col items-stretch gap-3 border-t border-white/10 pt-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex shrink-0 items-center gap-2">
             <button onClick={prevProduct} className="rounded-full border border-white/15 bg-white/5 p-1.5 text-white/70 hover:bg-white/15 hover:text-white transition" aria-label="Previous drone">
               <ChevronLeft className="h-4 w-4"/>
             </button>
-            <span className="text-xs font-mono text-white/50">
+            <span className="whitespace-nowrap text-xs font-mono tabular-nums text-white/50">
               {currentIndex + 1} / {PRODUCTS.length}
             </span>
             <button onClick={nextProduct} className="rounded-full border border-white/15 bg-white/5 p-1.5 text-white/70 hover:bg-white/15 hover:text-white transition" aria-label="Next drone">
@@ -329,17 +414,17 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
             </button>
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <div className="no-scrollbar flex min-w-0 w-full snap-x snap-mandatory items-center gap-2 overflow-x-auto py-1 md:w-auto md:flex-1 md:justify-end">
             {PRODUCTS.slice(0, 8).map((p) => {
             const isSelected = p.id === currentId;
-            return (<button key={p.id} onClick={() => setCurrentId(p.id)} className={`relative flex items-center gap-2 rounded-full px-3 py-1 text-xs transition-all duration-300 ${isSelected
+            return (<button key={p.id} onClick={() => setCurrentId(p.id)} title={p.name} className={`relative flex min-w-0 shrink-0 snap-start items-center gap-2 rounded-full px-3 py-1 text-xs transition-all duration-300 ${isSelected
                     ? 'border border-cyan-400/80 bg-white/15 text-white font-semibold'
                     : 'border border-transparent text-white/50 hover:text-white hover:bg-white/5'}`}>
-                  <span className="truncate max-w-[120px]">{p.name.replace('ZIPI ', '')}</span>
+                  <span className="max-w-[clamp(7rem,34vw,10rem)] truncate md:max-w-[120px]">{p.name.replace('ZIPI ', '')}</span>
                 </button>);
         })}
           </div>
-        </div>
+        </div>}
       </footer>
 
       {/* DETAILED TECHNICAL SPECIFICATIONS MODAL */}

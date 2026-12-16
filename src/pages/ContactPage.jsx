@@ -502,7 +502,7 @@ export default function ContactPage() {
 
                   {/* 2. Progress Bar & Step Labels */}
                   <div className="space-y-3 border-y border-white/10 py-4">
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2">
                       {STEP_LABELS.map((item) => {
                         const isActive = step === item.step;
                         const isCompleted = step > item.step;
@@ -511,7 +511,7 @@ export default function ContactPage() {
                             key={item.step}
                             type="button"
                             onClick={() => goToStep(item.step)}
-                            className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                            className={`flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                               isActive
                                 ? 'text-cyan-300'
                                 : isCompleted
@@ -530,7 +530,7 @@ export default function ContactPage() {
                             >
                               {isCompleted ? <Check className="h-3.5 w-3.5" /> : item.step}
                             </span>
-                            <span className="font-mono text-[11px] sm:text-xs font-medium truncate">
+                            <span className="min-w-0 flex-1 truncate font-mono text-[11px] sm:text-xs font-medium">
                               {item.label}
                             </span>
                           </button>

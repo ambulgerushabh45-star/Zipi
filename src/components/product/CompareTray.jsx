@@ -127,10 +127,10 @@ export default function CompareTray() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 90, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 rounded-2xl border border-[#00C8E8]/45 bg-[#080F1B]/95 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+            className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 rounded-2xl border border-[#00C8E8]/45 bg-[#080F1B]/95 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#00C8E8] mr-1">
                   <Scale className="h-3.5 w-3.5" />
                   <span>Compare ({comparedProducts.length}/3)</span>
@@ -138,12 +138,12 @@ export default function CompareTray() {
                 {comparedProducts.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center gap-2 rounded-full border border-white/15 bg-[#101B2B] pl-1.5 pr-2 py-1 text-xs text-[#F5F8FC]"
+                    className="flex min-w-0 max-w-full items-center gap-2 rounded-full border border-white/15 bg-[#101B2B] pl-1.5 pr-2 py-1 text-xs text-[#F5F8FC]"
                   >
                     <span className="relative block h-5 w-5 overflow-hidden rounded-full bg-[#080F1B]">
                       <ProductCardImage src={p.image} alt="" compact />
                     </span>
-                    <span className="font-semibold truncate max-w-[130px]">{p.name}</span>
+                    <span className="min-w-0 max-w-[130px] truncate font-semibold">{p.name}</span>
                     <button
                       type="button"
                       onClick={() => removeFromCompare(p.id)}
@@ -156,18 +156,18 @@ export default function CompareTray() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => compare.forEach((cid) => removeFromCompare(cid))}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#AAB7C6] hover:text-white transition"
+                  className="whitespace-nowrap rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#AAB7C6] hover:text-white transition"
                 >
                   Clear
                 </button>
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#00C8E8] to-[#55A8FF] px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.4)] hover:brightness-110 transition"
+                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#00C8E8] to-[#55A8FF] px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.4)] hover:brightness-110 transition"
                 >
                   <Layers className="h-3.5 w-3.5" />
                   <span>Compare Side-by-Side</span>

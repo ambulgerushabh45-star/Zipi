@@ -28,7 +28,7 @@ export default function MobileMenu({ open, onClose, onOpenCart, onOpenAccount })
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[85] flex w-full max-w-full flex-col overflow-x-hidden overflow-y-auto bg-[#080F1B] px-6 py-6 text-[#F5F8FC] xl:hidden"
+          className="fixed inset-0 z-[85] flex w-full max-w-full flex-col overflow-x-hidden overflow-y-auto bg-[#080F1B] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#F5F8FC] xl:hidden"
           initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
