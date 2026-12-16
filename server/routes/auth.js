@@ -95,13 +95,13 @@ function setRefreshTokenCookie(res, token) {
     sameSite: COOKIE_SAME_SITE,
     domain: COOKIE_DOMAIN,
     maxAge: REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-    path: '/',
+    path: '/api/auth',
   });
 }
 
 function clearAuthCookies(res) {
   res.clearCookie('access_token', { httpOnly: true, secure: COOKIE_SECURE, sameSite: COOKIE_SAME_SITE, domain: COOKIE_DOMAIN, path: '/' });
-  res.clearCookie('refresh_token', { httpOnly: true, secure: COOKIE_SECURE, sameSite: COOKIE_SAME_SITE, domain: COOKIE_DOMAIN, path: '/' });
+  res.clearCookie('refresh_token', { httpOnly: true, secure: COOKIE_SECURE, sameSite: COOKIE_SAME_SITE, domain: COOKIE_DOMAIN, path: '/api/auth' });
 }
 
 function generateAccessToken(user) {

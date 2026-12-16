@@ -10,6 +10,8 @@ import {
   validateOrderAdminPatch,
   validateOrderPayload,
 } from '../utils/validation.js';
+import { requireRole } from '../middleware/auth.js';
+import { auditAdmin } from '../middleware/audit.js';
 
 const router = express.Router();
 
@@ -32,15 +34,22 @@ function requireDbConnected(_req, res, next) {
   return next();
 }
 
-function requireAdminKey(req, res, next) {
-  const providedKey = req.get('x-admin-key') || '';
-  const expectedKey = process.env.ADMIN_KEY || '';
-
-  if (!isValidAdminKey(providedKey, expectedKey)) {
-    return res.status(401).json({ error: 'Unauthorized: invalid or missing admin key.' });
+/**
+ * Admin authentication: uses requireRole('admin') in production.
+ * In non-production, also accepts x-admin-key header for backwards compatibility.
+ */
+function requireAdminAuth(req, res, next) {
+  // In production, requireRole('admin') middleware handles auth
+  // In development, also allow x-admin-key for convenience
+  if (process.env.NODE_ENV !== 'production') {
+    const providedKey = req.get('x-admin-key') || '';
+    const expectedKey = process.env.ADMIN_KEY || '';
+    if (isValidAdminKey(providedKey, expectedKey)) {
+      return next();
+    }
   }
-
-  return next();
+  // Fall through to requireRole which will check JWT
+  return requireRole('admin')(req, res, next);
 }
 
 // POST /api/orders — Public checkout order submission endpoint
@@ -106,7 +115,7 @@ router.post(
 );
 
 // GET /api/admin/orders — Protected supervisor order list with filters & pagination
-router.get('/admin/orders', requireAdminKey, requireDbConnected, async (req, res) => {
+router.get('/admin/orders', requireAdminAuth, requireDbConnected, auditAdmin('list_orders'), async (req, res) => {
   try {
     const query = {};
     const { status, q } = req.query;
@@ -149,7 +158,7 @@ router.get('/admin/orders', requireAdminKey, requireDbConnected, async (req, res
 });
 
 // PATCH /api/admin/orders/:ref — Protected supervisor status & notes update
-router.patch('/admin/orders/:ref', requireAdminKey, requireDbConnected, async (req, res) => {
+router.patch('/admin/orders/:ref', requireAdminAuth, requireDbConnected, auditAdmin('update_order'), async (req, res) => {
   try {
     const ref = typeof req.params.ref === 'string' ? req.params.ref.trim().toUpperCase() : '';
     if (!ref) {
@@ -179,4 +188,3 @@ router.patch('/admin/orders/:ref', requireAdminKey, requireDbConnected, async (r
 });
 
 export default router;
-

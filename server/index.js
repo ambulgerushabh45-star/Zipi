@@ -6,31 +6,28 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const PORT = Number(process.env.PORT || 5000);
-const MONGODB_URI = process.env.MONGODB_URI?.trim();
-if (!MONGODB_URI) {
-  console.error('MONGODB_URI is missing. Set it in server/.env or the environment before starting the API.');
-  process.exit(1);
+// ============================================================
+// REQUIRED SECRET VALIDATION (fail fast, no values printed)
+// ============================================================
+const REQUIRED_SECRETS = [
+  { name: 'MONGODB_URI', minLen: 10 },
+  { name: 'JWT_ACCESS_SECRET', minLen: 64 },
+  { name: 'JWT_REFRESH_SECRET', minLen: 64 },
+  { name: 'CODE_PEPPER', minLen: 64 },
+  { name: 'CLIENT_ORIGIN', minLen: 10 },
+];
+
+for (const secret of REQUIRED_SECRETS) {
+  const value = process.env[secret.name];
+  if (!value || value.length < secret.minLen) {
+    console.error(`Missing or too short required secret: ${secret.name} (minimum ${secret.minLen} chars)`);
+    process.exit(1);
+  }
 }
 
-const DEFAULT_ALLOWED_ORIGINS = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://172.27.182.87:5173',
-];
-const ALLOWED_ORIGINS = new Set(
-  [
-    ...DEFAULT_ALLOWED_ORIGINS,
-    process.env.FRONTEND_URL,
-    process.env.CLIENT_ORIGIN,
-    process.env.CORS_ORIGIN,
-  ]
-    .filter(Boolean)
-    .flatMap((origins) => origins.split(','))
-    .map((origin) => origin.trim())
-    .map((origin) => origin.replace(/\/$/, ''))
-    .filter(Boolean)
-);
+const PORT = Number(process.env.PORT || 5000);
+const MONGODB_URI = process.env.MONGODB_URI.trim();
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN.trim();
 
 const [
   { default: cors },
@@ -64,21 +61,12 @@ const app = express();
 let httpServer;
 let shuttingDown = false;
 
-function safeMongoError(error) {
-  return String(error?.message || error)
-    .replace(/(mongodb(?:\+srv)?:\/\/)[^\s/@]+@/gi, '$1[credentials-redacted]@');
-}
-
-mongoose.connection.on('error', (error) => {
-  console.error(`MongoDB connection error: ${safeMongoError(error)}`);
-});
-
-mongoose.connection.on('disconnected', () => {
-  console.warn('MongoDB disconnected.');
-});
-
+// ============================================================
+// SECURITY MIDDLEWARE
+// ============================================================
 app.set('trust proxy', 1);
 
+// Helmet with CSP, HSTS, no x-powered-by
 app.use(
   helmet({
     hsts: {
@@ -86,9 +74,26 @@ app.use(
       includeSubDomains: true,
       preload: true,
     },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    hidePoweredBy: true,
   })
 );
 
+// Force HTTPS in production
 if (process.env.NODE_ENV === 'production') {
   app.use((req, res, next) => {
     if (req.secure) return next();
@@ -96,30 +101,29 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-app.use(
-  cors({
-    origin(reqOrigin, callback) {
-      if (!reqOrigin || ALLOWED_ORIGINS.has(reqOrigin)) {
-        return callback(null, true);
-      }
-      if (process.env.NODE_ENV === 'production' && reqOrigin && !/^https:\/\//i.test(reqOrigin)) {
-        return callback(new Error('HTTPS origin required'));
-      }
-      return callback(null, false);
-    },
-    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-admin-key'],
-    optionsSuccessStatus: 204,
-  })
-);
+// CORS: only CLIENT_ORIGIN, credentials enabled, no wildcard
+const corsOptions = {
+  origin: CLIENT_ORIGIN,
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'x-csrf-token'],
+  optionsSuccessStatus: 204,
+};
+app.use(cors(corsOptions));
 
+// Body parsing with size limits
 app.use(express.json({ limit: '50kb' }));
+
+// Stricter limit for auth routes (10kb)
+app.use('/api/auth', express.json({ limit: '10kb' }));
+
 app.use(cookieParser());
 
 // JSON parse and body-limit error handling
 app.use((err, _req, res, next) => {
   if (err?.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'Request payload exceeds the 50kb limit.' });
+    const limit = err.limit || '50kb';
+    return res.status(413).json({ error: `Request payload exceeds the ${limit} limit.` });
   }
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({ error: 'Malformed JSON payload.' });
@@ -127,6 +131,36 @@ app.use((err, _req, res, next) => {
   return next(err);
 });
 
+// ============================================================
+// GLOBAL MIDDLEWARE
+// ============================================================
+import { csrfTokenMiddleware, csrfProtection } from './middleware/csrf.js';
+import { nosqlSanitizer } from './middleware/nosqlSanitizer.js';
+import { auditLog } from './middleware/audit.js';
+
+// CSRF token cookie on all responses
+app.use(csrfTokenMiddleware);
+
+// NoSQL sanitizer on auth and form routes
+app.use('/api/auth', nosqlSanitizer);
+app.use('/api/inquiries', nosqlSanitizer);
+app.use('/api/orders', nosqlSanitizer);
+
+// CSRF protection on all state-changing routes (except safe methods)
+app.use((req, res, next) => {
+  const safeMethods = ['GET', 'HEAD', 'OPTIONS'];
+  if (!safeMethods.includes(req.method)) {
+    return csrfProtection(req, res, next);
+  }
+  next();
+});
+
+// Audit logging on auth routes
+app.use('/api/auth', auditLog('auth_request'));
+
+// ============================================================
+// ROUTES
+// ============================================================
 app.get('/api/health', (_req, res) => {
   const readyState = mongoose.connection.readyState;
   const states = {
@@ -140,9 +174,40 @@ app.get('/api/health', (_req, res) => {
   return res.status(ok ? 200 : 503).json({ ok, db, readyState });
 });
 
-app.use('/api', inquiryRoutes);
-app.use('/api', orderRoutes);
+// Auth routes (CSRF + nosql + audit already applied)
 app.use('/api/auth', authRoutes);
+
+// Inquiry routes (CSRF + nosql applied globally)
+// Admin inquiry routes will use requireRole middleware
+app.use('/api', inquiryRoutes);
+
+// Order routes (CSRF + nosql applied globally)
+// Admin order routes will use requireRole middleware
+app.use('/api', orderRoutes);
+
+// ============================================================
+// ERROR HANDLING
+// ============================================================
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled error:', err);
+  return res.status(500).json({ error: 'Internal server error.' });
+});
+
+// ============================================================
+// STARTUP & SHUTDOWN
+// ============================================================
+function safeMongoError(error) {
+  return String(error?.message || error)
+    .replace(/(mongodb(?:\+srv)?:\/\/)[^\s/@]+@/gi, '$1[credentials-redacted]@');
+}
+
+mongoose.connection.on('error', (error) => {
+  console.error(`MongoDB connection error: ${safeMongoError(error)}`);
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('MongoDB disconnected.');
+});
 
 async function connectWithRetries() {
   let lastError;
@@ -160,7 +225,6 @@ async function connectWithRetries() {
       }
     }
   }
-
   throw lastError || new Error('MongoDB connection failed after 3 attempts.');
 }
 

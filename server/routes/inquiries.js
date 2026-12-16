@@ -10,6 +10,8 @@ import {
   validateAdminPatch,
   validateInquiryPayload,
 } from '../utils/validation.js';
+import { requireRole } from '../middleware/auth.js';
+import { auditAdmin } from '../middleware/audit.js';
 
 const router = express.Router();
 
@@ -32,15 +34,22 @@ function requireDbConnected(_req, res, next) {
   return next();
 }
 
-function requireAdminKey(req, res, next) {
-  const providedKey = req.get('x-admin-key') || '';
-  const expectedKey = process.env.ADMIN_KEY || '';
-
-  if (!isValidAdminKey(providedKey, expectedKey)) {
-    return res.status(401).json({ error: 'Unauthorized: invalid or missing admin key.' });
+/**
+ * Admin authentication: uses requireRole('admin') in production.
+ * In non-production, also accepts x-admin-key header for backwards compatibility.
+ */
+function requireAdminAuth(req, res, next) {
+  // In production, requireRole('admin') middleware handles auth
+  // In development, also allow x-admin-key for convenience
+  if (process.env.NODE_ENV !== 'production') {
+    const providedKey = req.get('x-admin-key') || '';
+    const expectedKey = process.env.ADMIN_KEY || '';
+    if (isValidAdminKey(providedKey, expectedKey)) {
+      return next();
+    }
   }
-
-  return next();
+  // Fall through to requireRole which will check JWT
+  return requireRole('admin')(req, res, next);
 }
 
 // POST /api/inquiries — Public submission endpoint
@@ -110,7 +119,7 @@ router.post('/inquiries', publicInquiryLimiter, requireDbConnected, async (req, 
 });
 
 // GET /api/admin/inquiries — Protected supervisor list with filters & pagination
-router.get('/admin/inquiries', requireAdminKey, requireDbConnected, async (req, res) => {
+router.get('/admin/inquiries', requireAdminAuth, requireDbConnected, auditAdmin('list_inquiries'), async (req, res) => {
   try {
     const query = {};
     const { status, type, q } = req.query;
@@ -157,7 +166,7 @@ router.get('/admin/inquiries', requireAdminKey, requireDbConnected, async (req, 
 });
 
 // PATCH /api/admin/inquiries/:ref — Protected status and notes update
-router.patch('/admin/inquiries/:ref', requireAdminKey, requireDbConnected, async (req, res) => {
+router.patch('/admin/inquiries/:ref', requireAdminAuth, requireDbConnected, auditAdmin('update_inquiry'), async (req, res) => {
   try {
     const ref = String(req.params.ref || '').trim().toUpperCase();
     if (!ref) {
