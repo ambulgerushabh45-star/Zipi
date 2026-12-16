@@ -1,3 +1,41 @@
+/**
+ * PRODUCT.FILM PROPERTY (Optional - for Cinematic Hero Film)
+ *
+ * To enable the optional full-screen hero film in CinematicShowcase and ShowcasePage:
+ * Add a `film` object to any product with the following structure:
+ *
+ * film: {
+ *   video: '/videos/products/<product-id>/hero.webm',        // Required: WebM/VP9 or MP4/H.264, muted autoplay
+ *   videoMobile: '/videos/products/<product-id>/hero-mobile.webm', // Optional: mobile-optimized version
+ *   poster: '/images/products/<product-id>/hero-poster.jpg', // Required: shown instantly, fallback for reduced motion/data-saver
+ *   hasAudio: true                                           // Optional: enables "TAP FOR SOUND" pill (never autoplays audio)
+ * }
+ *
+ * File locations (place in /public):
+ *   - /public/videos/products/<product-id>/hero.webm
+ *   - /public/videos/products/<product-id>/hero-mobile.webm
+ *   - /public/images/products/<product-id>/hero-poster.jpg
+ *
+ * Behavior:
+ * - Muted autoplay, loops, plays inline behind content
+ * - Poster shown instantly while video loads
+ * - "TAP FOR SOUND" pill appears (user must tap to unmute)
+ * - Pauses when off-screen or tab hidden (Page Visibility API)
+ * - preload="metadata" to avoid bandwidth waste
+ * - prefers-reduced-motion: shows poster only, no video
+ * - prefers-reduced-data (save-data): shows poster only, no video
+ * - Any error: silently falls back to standard view
+ * - Dark scrim overlay ensures text readability
+ *
+ * Example (uncomment and add files to enable):
+ * film: {
+ *   video: '/videos/products/recon-raven/hero.webm',
+ *   videoMobile: '/videos/products/recon-raven/hero-mobile.webm',
+ *   poster: '/images/products/recon-raven/hero-poster.jpg',
+ *   hasAudio: true
+ * }
+ */
+
 export const CATEGORY_LABELS = {
     'uav-drones': 'UAV Drones',
     controllers: 'UAV Remote Controllers',
