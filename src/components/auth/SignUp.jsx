@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, User, Building2, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -34,6 +34,7 @@ function checkPasswordStrength(password, email, name) {
 
 export default function SignUp({ onSwitchToSignIn, onSuccess }) {
   const { register, error: authError, clearError } = useAuth();
+  const nameInputRef = useRef(null);
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -43,6 +44,11 @@ export default function SignUp({ onSwitchToSignIn, onSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    const t = window.setTimeout(() => nameInputRef.current?.focus(), 60);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const validate = () => {
     const newErrors = {};
@@ -133,10 +139,12 @@ export default function SignUp({ onSwitchToSignIn, onSuccess }) {
         <div className="relative">
           <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
           <input
+            ref={nameInputRef}
             id="signup-name"
             type="text"
             required
             autoComplete="name"
+            data-autofocus="true"
             value={formData.name}
             onChange={(e) => handleChange('name', e.target.value)}
             placeholder="Alex Vance"

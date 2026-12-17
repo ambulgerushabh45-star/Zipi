@@ -100,6 +100,7 @@ export default function SignIn({
             type="email"
             required
             autoComplete="email"
+            data-autofocus="true"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);

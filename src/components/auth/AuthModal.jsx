@@ -88,15 +88,6 @@ export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
             exit={{ opacity: 0, scale: 0.95, y: 16 }}
             className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl border border-[#AAB7C6]/25 bg-[#080F1B] p-5 sm:p-7 text-[#F5F8FC] shadow-[0_0_50px_rgba(0,200,232,0.18)] outline-none"
           >
-            <button
-              type="button"
-              onClick={handleClose}
-              className="absolute right-3.5 top-3.5 flex h-11 w-11 items-center justify-center rounded-full text-[#AAB7C6] hover:bg-white/10 hover:text-white transition"
-              aria-label="Close modal"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
             <div className="flex items-center gap-3 mb-5 pr-10">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#00C8E8]/15 text-[#00C8E8] border border-[#00C8E8]/40">
                 <User className="h-5 w-5" />
@@ -278,6 +269,15 @@ export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
                 )}
               </AnimatePresence>
             )}
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="absolute right-3.5 top-3.5 flex h-11 w-11 items-center justify-center rounded-full text-[#AAB7C6] hover:bg-white/10 hover:text-white transition"
+              aria-label="Close modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </motion.div>
         </div>
       )}

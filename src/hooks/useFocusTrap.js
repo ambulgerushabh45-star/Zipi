@@ -15,6 +15,8 @@ const FOCUSABLE_SELECTOR = [
  */
 export function useFocusTrap(isOpen, containerRef, onClose, { lockScroll = true } = {}) {
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -28,6 +30,11 @@ export function useFocusTrap(isOpen, containerRef, onClose, { lockScroll = true 
     const focusTimer = window.setTimeout(() => {
       const container = containerRef.current;
       if (!container) return;
+      const preferred = container.querySelector('[data-autofocus="true"]');
+      if (preferred && !preferred.disabled && preferred.offsetParent !== null) {
+        preferred.focus();
+        return;
+      }
       const focusables = container.querySelectorAll(FOCUSABLE_SELECTOR);
       if (focusables.length > 0) {
         focusables[0].focus();
@@ -40,7 +47,7 @@ export function useFocusTrap(isOpen, containerRef, onClose, { lockScroll = true 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
@@ -79,5 +86,5 @@ export function useFocusTrap(isOpen, containerRef, onClose, { lockScroll = true 
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, containerRef, onClose, lockScroll]);
+  }, [isOpen, containerRef, lockScroll]);
 }

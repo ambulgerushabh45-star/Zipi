@@ -21,6 +21,7 @@ export default function Navbar({ onOpenCart, introActive = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const closeAccountModal = useCallback(() => setAccountModalOpen(false), []);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [utcTime, setUtcTime] = useState('');
@@ -379,7 +380,7 @@ export default function Navbar({ onOpenCart, introActive = false }) {
         onOpenAccount={() => setAccountModalOpen(true)}
       />
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <AccountModal open={accountModalOpen} onClose={() => setAccountModalOpen(false)} />
+      <AccountModal open={accountModalOpen} onClose={closeAccountModal} />
     </>
   );
 }
