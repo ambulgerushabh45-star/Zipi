@@ -9,6 +9,7 @@ import PageSkeleton from '@/components/common/PageSkeleton';
 import CompareTray from '@/components/product/CompareTray';
 import { GlowCursor, PageTransition } from '@/components/motion';
 import IntroVideo from '@/components/IntroVideo';
+import { AuthProvider } from '@/context/AuthContext';
 
 import HomePage from '@/pages/HomePage';
 import DefencePage from '@/pages/DefencePage';
@@ -58,7 +59,7 @@ function App() {
   };
 
   return (
-    <>
+    <AuthProvider>
       {/* App-level intro video reveals the destination after playback or skip. */}
       {introActive && (
         <IntroVideo onComplete={() => setIntroActive(false)} />
@@ -104,7 +105,7 @@ function App() {
       <CompareTray />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <Toaster />
-    </>
+    </AuthProvider>
   );
 }
 

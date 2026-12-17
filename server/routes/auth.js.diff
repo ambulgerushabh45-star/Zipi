@@ -1,0 +1,20 @@
+--- a/server/routes/auth.js
++++ b/server/routes/auth.js
+@@ -435,7 +435,11 @@ router.post('/refresh', refreshLimiter, async (req, res) => {
+     const tokenHash = hashToken(refreshToken);
+-    const session = await RefreshSession.findOne({ tokenHash, revokedAt: null }).populate('userId');
++    // Find session even if revoked, to detect reuse
++    const session = await RefreshSession.findOne({ tokenHash }).populate('userId');
+     if (!session || session.expiresAt < new Date()) {
+       clearAuthCookies(res);
+       return res.status(401).json({ error: 'Session expired.' });
+     }
+@@ -444,7 +448,7 @@ router.post('/refresh', refreshLimiter, async (req, res) => {
+     }
+ 
+     // Check for reuse (token rotation)
+-    if (session.revokedAt) {
++    if (session.revokedAt && session.revokedAt < new Date()) {
+       // Token already used - revoke entire family (theft detection)
+       await revokeRefreshFamily(session.familyId);
+       clearAuthCookies(res);

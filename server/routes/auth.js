@@ -199,7 +199,7 @@ async function consumeCode(email, purpose, providedCode) {
     purpose,
     usedAt: null,
     expiresAt: { $gt: new Date() },
-  }).sort({ createdAt: -1 });
+  }).sort({ createdAt: -1 }).select('+codeHash');
 
   if (!codeDoc) {
     return { valid: false, reason: 'Invalid or expired code.' };
@@ -276,7 +276,9 @@ router.post('/register', registerLimiter, async (req, res) => {
 
     return res.status(201).json({ message: 'If the email is valid, a verification code has been sent.' });
   } catch (err) {
-    console.error('Registration error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Registration error:', err);
+    }
     return res.status(500).json({ error: 'Unable to register right now. Please try again.' });
   }
 });
@@ -315,7 +317,9 @@ router.post('/verify-email', verifyCodeLimiter, async (req, res) => {
 
     return res.json({ message: 'Email verified successfully.' });
   } catch (err) {
-    console.error('Verify email error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Verify email error:', err);
+    }
     return res.status(500).json({ error: 'Unable to verify email right now. Please try again.' });
   }
 });
@@ -345,7 +349,9 @@ router.post('/resend-code', resendCodeLimiter, async (req, res) => {
     await sendVerificationCode(emailValidation.normalised, purpose, req.ip);
     return res.json({ message: 'If the email is valid, a new code has been sent.' });
   } catch (err) {
-    console.error('Resend code error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Resend code error:', err);
+    }
     return res.status(500).json({ error: 'Unable to resend code right now. Please try again.' });
   }
 });
@@ -411,7 +417,9 @@ router.post('/login', loginLimiter, async (req, res) => {
       message: 'Signed in successfully.',
     });
   } catch (err) {
-    console.error('Login error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Login error:', err);
+    }
     return res.status(500).json({ error: 'Unable to sign in right now. Please try again.' });
   }
 });
@@ -427,14 +435,15 @@ router.post('/refresh', refreshLimiter, async (req, res) => {
     }
 
     const tokenHash = hashToken(refreshToken);
-    const session = await RefreshSession.findOne({ tokenHash, revokedAt: null }).populate('userId');
+    // Find session even if revoked, to detect reuse
+    const session = await RefreshSession.findOne({ tokenHash }).populate('userId');
     if (!session || session.expiresAt < new Date()) {
       clearAuthCookies(res);
       return res.status(401).json({ error: 'Session expired.' });
     }
 
     // Check for reuse (token rotation)
-    if (session.revokedAt) {
+    if (session.revokedAt && session.revokedAt < new Date()) {
       // Token already used - revoke entire family (theft detection)
       await revokeRefreshFamily(session.familyId);
       clearAuthCookies(res);
@@ -462,7 +471,9 @@ router.post('/refresh', refreshLimiter, async (req, res) => {
 
     return res.json({ ok: true });
   } catch (err) {
-    console.error('Refresh error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Refresh error:', err);
+    }
     return res.status(500).json({ error: 'Unable to refresh session. Please try again.' });
   }
 });
@@ -481,7 +492,9 @@ router.post('/logout', async (req, res) => {
     clearAuthCookies(res);
     return res.json({ message: 'Signed out successfully.' });
   } catch (err) {
-    console.error('Logout error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Logout error:', err);
+    }
     clearAuthCookies(res);
     return res.status(500).json({ error: 'Unable to sign out. Please try again.' });
   }
@@ -508,7 +521,9 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
     await sendVerificationCode(emailValidation.normalised, 'reset_password', req.ip);
     return res.json({ message: 'If the email is valid, a reset code has been sent.' });
   } catch (err) {
-    console.error('Forgot password error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Forgot password error:', err);
+    }
     return res.status(500).json({ error: 'Unable to process request. Please try again.' });
   }
 });
@@ -552,7 +567,9 @@ router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
     clearAuthCookies(res);
     return res.json({ message: 'Password reset successfully. Please sign in again.' });
   } catch (err) {
-    console.error('Reset password error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Reset password error:', err);
+    }
     return res.status(500).json({ error: 'Unable to reset password. Please try again.' });
   }
 });
@@ -602,7 +619,9 @@ router.post('/change-password', changePasswordLimiter, async (req, res) => {
     clearAuthCookies(res);
     return res.json({ message: 'Password changed successfully. Please sign in again.' });
   } catch (err) {
-    console.error('Change password error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Change password error:', err);
+    }
     return res.status(500).json({ error: 'Unable to change password. Please try again.' });
   }
 });
@@ -631,7 +650,9 @@ router.get('/me', meLimiter, async (req, res) => {
       user: { id: user._id.toString(), email: user.email, name: user.name, role: user.role, emailVerified: user.emailVerified },
     });
   } catch (err) {
-    console.error('Me error:', err);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Me error:', err);
+    }
     return res.status(500).json({ error: 'Unable to fetch user. Please try again.' });
   }
 });
