@@ -21,6 +21,7 @@ export default function FloatingField({
   placeholderHint = '',
   shakeSignal = 0,
   rightMeta = null,
+  readOnly = false,
 }) {
   const [focused, setFocused] = useState(false);
   const shouldReduceMotion = useReducedMotion();
@@ -100,6 +101,8 @@ export default function FloatingField({
             type={type}
             maxLength={maxLength}
             autoComplete={autoComplete}
+            readOnly={readOnly}
+            aria-readonly={readOnly ? 'true' : undefined}
             value={value}
             onChange={onChange}
             onFocus={() => setFocused(true)}

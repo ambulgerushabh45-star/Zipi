@@ -15,12 +15,14 @@ import {
 } from 'lucide-react';
 import Footer from '@/components/layout/Footer';
 import { PRODUCTS, getProduct } from '@/data/products';
-import { submitInquiry } from '@/lib/api';
+import { submitEnquiryResendCode, submitInquiry } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ContactSuccess from '@/components/contact/ContactSuccess';
 import FloatingField from '@/components/contact/FloatingField';
 import QuantityStepper from '@/components/contact/QuantityStepper';
 import RadarPanel from '@/components/contact/RadarPanel';
+import VerifyCode from '@/components/auth/VerifyCode';
 import {
   INTEREST_CATEGORIES,
   REQUEST_TYPES,
@@ -70,6 +72,8 @@ export default function ContactPage() {
   useDocumentTitle('Contact Us');
   const [searchParams, setSearchParams] = useSearchParams();
   const shouldReduceMotion = useReducedMotion();
+  const { user } = useAuth();
+  const isVerifiedUser = Boolean(user?.email && user?.emailVerified !== false);
 
   const productParam = searchParams.get('product') || '';
   const typeParam = searchParams.get('type') || '';
@@ -84,8 +88,19 @@ export default function ContactPage() {
   const [stepErrors, setStepErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showEnquiryVerify, setShowEnquiryVerify] = useState(false);
   const [submittedRef, setSubmittedRef] = useState('');
   const submissionLockRef = useRef(false);
+
+  // Prefill verified user's email (read-only) and name if blank
+  useEffect(() => {
+    if (!isVerifiedUser) return;
+    setFormData((prev) => ({
+      ...prev,
+      email: user.email,
+      name: prev.name || user.name || '',
+    }));
+  }, [isVerifiedUser, user?.email, user?.name]);
 
   // Sync deep-link query params (?type=dealer&product=<id>)
   useEffect(() => {
@@ -221,9 +236,67 @@ export default function ContactPage() {
     setStep(targetStep);
   };
 
+  const executeInquirySubmit = async () => {
+    if (submissionLockRef.current) return;
+    submissionLockRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      const safeInterests = Array.isArray(formData.interests) ? formData.interests : [];
+      const emailToSubmit = (isVerifiedUser ? user.email : formData.email).trim();
+      const payload = {
+        type: formData.type,
+        name: formData.name.trim(),
+        email: emailToSubmit,
+        phone: formData.phone.trim(),
+        company: formData.company.trim(),
+        region: formData.region.trim(),
+        interests: formData.type === 'support' ? [] : safeInterests,
+        quantity: formData.type === 'support' ? 1 : Number(formData.quantity || 1),
+        sector: formData.sector || 'defence',
+        timeline: formData.type === 'support' ? '' : formData.timeline || '',
+        product: formData.product || '',
+        productName: selectedProductObj?.name || '',
+        productSku: selectedProductObj?.id || '',
+        message: formData.message.trim(),
+        consent: Boolean(formData.consent),
+        website: formData.website || '',
+      };
+
+      const data = await submitInquiry(payload);
+      if (!data?.ref) {
+        throw new Error('Server did not return a valid enquiry reference ID.');
+      }
+      const nextForm = createInitialForm(new URLSearchParams());
+      if (isVerifiedUser) {
+        nextForm.email = user.email;
+        nextForm.name = user.name || '';
+      }
+      setFormData(nextForm);
+      setShowProductPicker(false);
+      setShowEnquiryVerify(false);
+      setStep(1);
+      setTouched({});
+      setStepErrors({});
+      if (searchParams.toString()) {
+        setSearchParams({});
+      }
+      setSubmittedRef(data.ref);
+    } catch (err) {
+      setShowEnquiryVerify(false);
+      setSubmitError(err?.message || 'Submission failed. Please verify your inputs and try again.');
+      if (err?.fields) {
+        setStepErrors(err.fields);
+      }
+    } finally {
+      submissionLockRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submissionLockRef.current) return;
+    if (submissionLockRef.current || isSubmitting || submittedRef) return;
     setSubmitError('');
 
     const errs1 = validateStep1(formData);
@@ -250,47 +323,20 @@ export default function ContactPage() {
       return;
     }
 
+    // Signed-in verified users or honeypot submissions proceed straight to submit
+    if (isVerifiedUser || (formData.website && formData.website.trim().length > 0)) {
+      await executeInquirySubmit();
+      return;
+    }
+
+    // Unauthenticated users must pass 6-digit email verification (purpose: 'enquiry')
     submissionLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const safeInterests = Array.isArray(formData.interests) ? formData.interests : [];
-      const payload = {
-        type: formData.type,
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim(),
-        company: formData.company.trim(),
-        region: formData.region.trim(),
-        interests: formData.type === 'support' ? [] : safeInterests,
-        quantity: formData.type === 'support' ? 1 : Number(formData.quantity || 1),
-        sector: formData.sector || 'defence',
-        timeline: formData.type === 'support' ? '' : formData.timeline || '',
-        product: formData.product || '',
-        productName: selectedProductObj?.name || '',
-        productSku: selectedProductObj?.id || '',
-        message: formData.message.trim(),
-        consent: Boolean(formData.consent),
-        website: formData.website || '',
-      };
-
-      const data = await submitInquiry(payload);
-      if (!data?.ref) {
-        throw new Error('Server did not return a valid enquiry reference ID.');
-      }
-      setFormData(createInitialForm(new URLSearchParams()));
-      setShowProductPicker(false);
-      setStep(1);
-      setTouched({});
-      setStepErrors({});
-      if (searchParams.toString()) {
-        setSearchParams({});
-      }
-      setSubmittedRef(data.ref);
+      await submitEnquiryResendCode({ email: formData.email.trim() });
+      setShowEnquiryVerify(true);
     } catch (err) {
-      setSubmitError(err?.message || 'Submission failed. Please verify your inputs and try again.');
-      if (err?.fields) {
-        setStepErrors(err.fields);
-      }
+      setSubmitError(err?.message || 'Unable to send verification code. Please try again.');
     } finally {
       submissionLockRef.current = false;
       setIsSubmitting(false);
@@ -299,13 +345,19 @@ export default function ContactPage() {
 
   const handleReset = () => {
     setSubmittedRef('');
+    setShowEnquiryVerify(false);
     setSubmitError('');
     setStepErrors({});
     setTouched({});
     setShowProductPicker(false);
     setDirection(-1);
     setStep(1);
-    setFormData(createInitialForm(new URLSearchParams()));
+    const nextForm = createInitialForm(new URLSearchParams());
+    if (isVerifiedUser) {
+      nextForm.email = user.email;
+      nextForm.name = user.name || '';
+    }
+    setFormData(nextForm);
     if (searchParams.toString()) {
       setSearchParams({});
     }
@@ -428,6 +480,16 @@ export default function ContactPage() {
             >
               {submittedRef ? (
                 <ContactSuccess referenceId={submittedRef} onReset={handleReset} />
+              ) : showEnquiryVerify ? (
+                <div className="py-4">
+                  <VerifyCode
+                    email={formData.email.trim()}
+                    purpose="enquiry"
+                    backLabel="Back to Enquiry Summary"
+                    onSuccess={executeInquirySubmit}
+                    onBack={() => setShowEnquiryVerify(false)}
+                  />
+                </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
                   {/* Hidden Bot Honeypot */}
@@ -586,9 +648,10 @@ export default function ContactPage() {
                             id="contact-email"
                             name="email"
                             type="email"
-                            label="Work / Official Email"
+                            label={isVerifiedUser ? 'Verified Account Email' : 'Work / Official Email'}
                             required
                             autoComplete="email"
+                            readOnly={isVerifiedUser}
                             placeholderHint="name@organization.com"
                             value={formData.email}
                             onChange={(e) => updateField('email', e.target.value)}

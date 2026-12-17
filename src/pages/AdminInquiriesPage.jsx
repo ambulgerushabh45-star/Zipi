@@ -18,6 +18,7 @@ import {
 import Footer from '@/components/layout/Footer';
 import { getProduct } from '@/data/products';
 import { fetchAdminInquiries, updateAdminInquiry } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 const SESSION_KEY = 'zipi_admin_key';
 
@@ -49,6 +50,8 @@ const TYPE_LABELS = {
 
 export default function AdminInquiriesPage() {
   const shouldReduceMotion = useReducedMotion();
+  const { role } = useAuth();
+  const isCookieAdmin = role === 'admin';
   const [adminKey, setAdminKey] = useState(() => {
     try {
       return sessionStorage.getItem(SESSION_KEY) || '';
@@ -90,13 +93,13 @@ export default function AdminInquiriesPage() {
 
   const loadInquiries = useCallback(
     async (keyToUse, targetPage = page) => {
-      if (!keyToUse) return;
+      if (!keyToUse && !isCookieAdmin) return;
       setLoading(true);
       setListError('');
       setAuthError('');
 
       try {
-        const res = await fetchAdminInquiries(keyToUse, {
+        const res = await fetchAdminInquiries(keyToUse || '', {
           status: statusFilter,
           type: typeFilter,
           q: appliedSearch,
@@ -118,14 +121,14 @@ export default function AdminInquiriesPage() {
         setLoading(false);
       }
     },
-    [statusFilter, typeFilter, appliedSearch, page, clearSessionKey]
+    [statusFilter, typeFilter, appliedSearch, page, clearSessionKey, isCookieAdmin]
   );
 
   useEffect(() => {
-    if (adminKey) {
+    if (adminKey || isCookieAdmin) {
       loadInquiries(adminKey, page);
     }
-  }, [adminKey, page, loadInquiries]);
+  }, [adminKey, isCookieAdmin, page, loadInquiries]);
 
   // Close drawer on Escape
   useEffect(() => {
@@ -208,7 +211,7 @@ export default function AdminInquiriesPage() {
   return (
     <div className="min-h-screen bg-[#050b14] text-slate-50 pt-24 sm:pt-28 pb-16">
       <main className="mx-auto max-w-7xl px-4 sm:px-8 py-6">
-        {!adminKey ? (
+        {!adminKey && !isCookieAdmin ? (
           <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-7 sm:p-8 backdrop-blur-xl shadow-2xl mt-8">
             <div className="flex items-center gap-3 mb-5">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/40 bg-cyan-400/10 text-cyan-300">

@@ -1,13 +1,136 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 
-function getCsrfToken() {
-  const match = document.cookie.match(/csrf_token=([^;]+)/);
-  return match ? match[1] : '';
+const STATE_CHANGING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+const NO_REFRESH_PATHS = new Set([
+  '/auth/refresh',
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-email',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/resend-code',
+  '/auth/logout',
+]);
+
+// Stored strictly in memory (server sets csrf_token cookie as HttpOnly and exposes x-csrf-token header)
+let csrfToken = '';
+let refreshPromise = null;
+let csrfPrimePromise = null;
+
+function normalizePath(path) {
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  return clean.startsWith('/api/') ? clean.slice(4) : clean === '/api' ? '/' : clean;
 }
 
-async function requestWithCsrf(path, options = {}) {
-  const method = options.method?.toUpperCase() || 'GET';
-  const needsCsrf = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method);
+function buildUrl(path) {
+  return `${API_BASE}${normalizePath(path)}`;
+}
+
+function captureCsrfFromResponse(response) {
+  const headerToken = response?.headers?.get?.('x-csrf-token');
+  if (headerToken && headerToken.trim()) {
+    csrfToken = headerToken.trim();
+  }
+}
+
+function getCsrfToken() {
+  if (csrfToken) return csrfToken;
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match?.[1]) {
+      csrfToken = decodeURIComponent(match[1]);
+      return csrfToken;
+    }
+  }
+  return '';
+}
+
+async function primeCsrfToken() {
+  if (csrfPrimePromise) return csrfPrimePromise;
+  csrfPrimePromise = (async () => {
+    try {
+      const res = await fetch(buildUrl('/health'), {
+        method: 'GET',
+        credentials: 'include',
+      });
+      captureCsrfFromResponse(res);
+    } catch {
+      // Network error will surface on the actual request
+    } finally {
+      csrfPrimePromise = null;
+    }
+    return getCsrfToken();
+  })();
+  return csrfPrimePromise;
+}
+
+async function refreshSessionOnce() {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      let token = getCsrfToken();
+      if (!token) {
+        token = await primeCsrfToken();
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['x-csrf-token'] = token;
+
+      const res = await fetch(buildUrl('/auth/refresh'), {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+      });
+      captureCsrfFromResponse(res);
+
+      if (!res.ok) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('zipi:auth-expired'));
+        }
+        return false;
+      }
+      return true;
+    } catch {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('zipi:auth-expired'));
+      }
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
+async function parseJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function buildApiError(response, data) {
+  const category = response.status >= 500 ? 'Server error' : 'Request rejected';
+  const message =
+    typeof data?.error === 'string' && data.error.trim()
+      ? data.error.trim()
+      : `Request failed with status ${response.status}.`;
+  const err = new Error(message);
+  err.category = category;
+  err.status = response.status;
+  err.code = data?.code || null;
+  err.fields = data?.fields || null;
+  return err;
+}
+
+export async function requestWithCsrf(path, options = {}, internal = { retriedAuth: false, retriedCsrf: false }) {
+  const normalizedPath = normalizePath(path);
+  const method = (options.method || 'GET').toUpperCase();
+  const needsCsrf = STATE_CHANGING_METHODS.has(method);
+
+  if (needsCsrf && !getCsrfToken()) {
+    await primeCsrfToken();
+  }
 
   const headers = {
     'Content-Type': 'application/json',
@@ -15,162 +138,128 @@ async function requestWithCsrf(path, options = {}) {
   };
 
   if (needsCsrf) {
-    const csrfToken = getCsrfToken();
-    if (csrfToken) headers['x-csrf-token'] = csrfToken;
+    const token = getCsrfToken();
+    if (token) headers['x-csrf-token'] = token;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(buildUrl(normalizedPath), {
     ...options,
+    method,
     headers,
     credentials: 'include',
   });
+  captureCsrfFromResponse(response);
 
-  let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
+  const data = await parseJsonSafe(response);
+
+  // Retry once on 403 CSRF mismatch after re-priming token
+  if (
+    response.status === 403 &&
+    needsCsrf &&
+    !internal.retriedCsrf &&
+    typeof data?.error === 'string' &&
+    data.error.toLowerCase().includes('csrf')
+  ) {
+    csrfToken = '';
+    await primeCsrfToken();
+    return requestWithCsrf(normalizedPath, options, { ...internal, retriedCsrf: true });
   }
 
-  if (response.status === 401 && method !== 'POST' || method === 'POST' && !path.includes('/auth/')) {
-    // Try to refresh the session once
-    const refreshResponse = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-csrf-token': getCsrfToken(),
-      },
-    });
-
-    if (refreshResponse.ok) {
-      // Retry the original request
-      const retryResponse = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers,
-        credentials: 'include',
-      });
-
-      let retryData = null;
-      try {
-        retryData = await retryResponse.json();
-      } catch {
-        retryData = null;
-      }
-
-      if (!retryResponse.ok) {
-        const category = retryResponse.status >= 500 ? 'Server error' : 'Request rejected';
-        const message = typeof retryData?.error === 'string' && retryData.error.trim()
-          ? retryData.error
-          : `Request failed with status ${retryResponse.status}.`;
-        const err = new Error(`${category} (${retryResponse.status}): ${message}`);
-        err.status = retryResponse.status;
-        err.fields = retryData?.fields || null;
-        throw err;
-      }
-
-      return retryData;
+  // On 401, attempt POST /api/auth/refresh once and retry the original request once
+  if (response.status === 401 && !internal.retriedAuth && !NO_REFRESH_PATHS.has(normalizedPath)) {
+    const refreshed = await refreshSessionOnce();
+    if (refreshed) {
+      return requestWithCsrf(normalizedPath, options, { ...internal, retriedAuth: true });
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('zipi:auth-expired'));
     }
   }
 
-  try {
-    const responseData = await response.json();
-    data = responseData;
-  } catch {
-    // data remains null
-  }
-
   if (!response.ok) {
-    const category = response.status >= 500 ? 'Server error' : 'Request rejected';
-    const message = typeof data?.error === 'string' && data.error.trim()
-      ? data.error
-      : `Request failed with status ${response.status}.`;
-    const err = new Error(`${category} (${response.status}): ${message}`);
-    err.status = response.status;
-    err.fields = data?.fields || null;
-    throw err;
+    throw buildApiError(response, data);
   }
 
   return data;
 }
 
 export function submitInquiry(payload) {
-  return requestWithCsrf('/api/inquiries', {
+  return requestWithCsrf('/inquiries', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitOrder(payload) {
-  return requestWithCsrf('/api/orders', {
+  return requestWithCsrf('/orders', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthRegister(payload) {
-  return requestWithCsrf('/api/auth/register', {
+  return requestWithCsrf('/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthVerifyEmail(payload) {
-  return requestWithCsrf('/api/auth/verify-email', {
+  return requestWithCsrf('/auth/verify-email', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthResendCode(payload) {
-  return requestWithCsrf('/api/auth/resend-code', {
+  return requestWithCsrf('/auth/resend-code', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthLogin(payload) {
-  return requestWithCsrf('/api/auth/login', {
+  return requestWithCsrf('/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthLogout() {
-  return requestWithCsrf('/api/auth/logout', {
+  return requestWithCsrf('/auth/logout', {
     method: 'POST',
   });
 }
 
 export function submitAuthForgotPassword(payload) {
-  return requestWithCsrf('/api/auth/forgot-password', {
+  return requestWithCsrf('/auth/forgot-password', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthResetPassword(payload) {
-  return requestWithCsrf('/api/auth/reset-password', {
+  return requestWithCsrf('/auth/reset-password', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitAuthChangePassword(payload) {
-  return requestWithCsrf('/api/auth/change-password', {
+  return requestWithCsrf('/auth/change-password', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function fetchAuthMe() {
-  return requestWithCsrf('/api/auth/me', {
+  return requestWithCsrf('/auth/me', {
     method: 'GET',
   });
 }
 
 export function fetchAuthRefresh() {
-  return requestWithCsrf('/api/auth/refresh', {
+  return requestWithCsrf('/auth/refresh', {
     method: 'POST',
   });
 }
@@ -184,20 +273,18 @@ export function fetchAdminInquiries(adminKey, params = {}) {
   if (params.limit) query.set('limit', String(params.limit));
 
   const qs = query.toString();
-  return requestWithCsrf(`/api/admin/inquiries${qs ? `?${qs}` : ''}`, {
+  const headers = adminKey ? { 'x-admin-key': adminKey } : {};
+  return requestWithCsrf(`/admin/inquiries${qs ? `?${qs}` : ''}`, {
     method: 'GET',
-    headers: {
-      'x-admin-key': adminKey,
-    },
+    headers,
   });
 }
 
 export function updateAdminInquiry(adminKey, ref, body) {
-  return requestWithCsrf(`/api/admin/inquiries/${encodeURIComponent(ref)}`, {
+  const headers = adminKey ? { 'x-admin-key': adminKey } : {};
+  return requestWithCsrf(`/admin/inquiries/${encodeURIComponent(ref)}`, {
     method: 'PATCH',
-    headers: {
-      'x-admin-key': adminKey,
-    },
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -210,34 +297,32 @@ export function fetchAdminOrders(adminKey, params = {}) {
   if (params.limit) query.set('limit', String(params.limit));
 
   const qs = query.toString();
-  return requestWithCsrf(`/api/admin/orders${qs ? `?${qs}` : ''}`, {
+  const headers = adminKey ? { 'x-admin-key': adminKey } : {};
+  return requestWithCsrf(`/admin/orders${qs ? `?${qs}` : ''}`, {
     method: 'GET',
-    headers: {
-      'x-admin-key': adminKey,
-    },
+    headers,
   });
 }
 
 export function updateAdminOrder(adminKey, ref, body) {
-  return requestWithCsrf(`/api/admin/orders/${encodeURIComponent(ref)}`, {
+  const headers = adminKey ? { 'x-admin-key': adminKey } : {};
+  return requestWithCsrf(`/admin/orders/${encodeURIComponent(ref)}`, {
     method: 'PATCH',
-    headers: {
-      'x-admin-key': adminKey,
-    },
+    headers,
     body: JSON.stringify(body),
   });
 }
 
 export function submitEnquiryVerification(payload) {
-  return requestWithCsrf('/api/auth/verify-email', {
+  return requestWithCsrf('/auth/verify-email', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function submitEnquiryResendCode(payload) {
-  return requestWithCsrf('/api/auth/resend-code', {
+  return requestWithCsrf('/auth/resend-code', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, purpose: 'enquiry' }),
   });
 }

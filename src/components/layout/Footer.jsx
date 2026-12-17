@@ -1,15 +1,33 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Mail, Shield, Sprout, Radio, Terminal, Cpu } from 'lucide-react';
+import { CheckCircle2, Mail, Shield, Sprout, Loader2, AlertCircle } from 'lucide-react';
 import Logo from './Logo';
 import { CATEGORY_LABELS } from '@/data/products';
+import { useAuth } from '@/context/AuthContext';
+import { submitEnquiryResendCode } from '@/lib/api';
+import VerifyCode from '@/components/auth/VerifyCode';
 
 const HARDWARE_CATEGORIES = ['uav-drones', 'controllers', 'gcs', 'avionics'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function Footer({ onReplayIntro }) {
-  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const { user } = useAuth();
+  const isVerifiedUser = Boolean(user?.email && user?.emailVerified !== false);
+
+  const [newsletterEmail, setNewsletterEmail] = useState(() => (isVerifiedUser ? user.email : ''));
+  const [website, setWebsite] = useState(''); // honeypot
+  const [emailError, setEmailError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [zuluTime, setZuluTime] = useState('');
+
+  useEffect(() => {
+    if (isVerifiedUser) {
+      setNewsletterEmail(user.email);
+      setEmailError('');
+    }
+  }, [isVerifiedUser, user?.email]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -21,11 +39,38 @@ export default function Footer({ onReplayIntro }) {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setSubscribed(true);
-    setNewsletterEmail('');
+    if (isSubmitting || subscribed) return;
+
+    // Honeypot check: silently show fake success without sending network calls
+    if (website.trim().length > 0) {
+      setSubscribed(true);
+      return;
+    }
+
+    const trimmed = (isVerifiedUser ? user.email : newsletterEmail).trim();
+    if (!EMAIL_REGEX.test(trimmed) || trimmed.length > 160) {
+      setEmailError('Please enter a valid email address.');
+      return;
+    }
+
+    setEmailError('');
+    setIsSubmitting(true);
+
+    try {
+      if (isVerifiedUser) {
+        setSubscribed(true);
+      } else {
+        await submitEnquiryResendCode({ email: trimmed });
+        setNewsletterEmail(trimmed);
+        setVerifying(true);
+      }
+    } catch (err) {
+      setEmailError(err?.message || 'Unable to process request right now.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const triggerReplay = () => {
@@ -45,7 +90,7 @@ export default function Footer({ onReplayIntro }) {
       <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-cyan-400/10 blur-3xl" />
 
       <div className="relative mx-auto max-w-7xl px-5 pb-12 pt-16 sm:px-8">
-        {/* Newsletter-style visual briefing band (UI only, no backend) */}
+        {/* Mission Briefings Band */}
         <div className="mb-14 rounded-3xl border border-white/10 bg-[#0b1a2c]/70 p-6 sm:p-8 backdrop-blur-xl">
           <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-2">
@@ -69,26 +114,84 @@ export default function Footer({ onReplayIntro }) {
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
                   <span>Subscribed to ZIPI Drones &amp; Controls technical briefings.</span>
                 </div>
+              ) : verifying ? (
+                <div className="rounded-2xl border border-white/10 bg-[#080F1B]/90 p-5">
+                  <VerifyCode
+                    email={newsletterEmail}
+                    purpose="enquiry"
+                    backLabel="Change Email"
+                    onSuccess={() => {
+                      setVerifying(false);
+                      setSubscribed(true);
+                    }}
+                    onBack={() => setVerifying(false)}
+                  />
+                </div>
               ) : (
-                <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-3">
-                  <div className="relative flex-1">
-                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94a3b8]" />
+                <form onSubmit={handleSubscribe} noValidate className="space-y-2">
+                  {/* Hidden honeypot */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                  >
+                    <label htmlFor="footer-website">Website</label>
                     <input
-                      type="email"
-                      required
-                      aria-label="Work email for mission briefings"
-                      value={newsletterEmail}
-                      onChange={(e) => setNewsletterEmail(e.target.value)}
-                      placeholder="operator@organization.com"
-                      className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#050b14]/80 pl-10 pr-4 text-sm text-[#f1f5f9] placeholder-[#94a3b8] outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/40"
+                      id="footer-website"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={website}
+                      onChange={(e) => setWebsite(e.target.value)}
                     />
                   </div>
-                  <button
-                    type="submit"
-                    className="btn-mission-primary min-h-[44px] shrink-0"
-                  >
-                    Subscribe
-                  </button>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="relative flex-1">
+                      <label htmlFor="footer-briefing-email" className="sr-only">
+                        Work email for mission briefings
+                      </label>
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94a3b8]" />
+                      <input
+                        id="footer-briefing-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        readOnly={isVerifiedUser}
+                        aria-readonly={isVerifiedUser ? 'true' : undefined}
+                        value={newsletterEmail}
+                        onChange={(e) => {
+                          setNewsletterEmail(e.target.value);
+                          if (emailError) setEmailError('');
+                        }}
+                        placeholder="operator@organization.com"
+                        className={`min-h-[44px] w-full rounded-xl border border-white/10 bg-[#050b14]/80 pl-10 pr-4 text-sm text-[#f1f5f9] placeholder-[#94a3b8] outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/40 ${
+                          isVerifiedUser ? 'opacity-80 cursor-not-allowed' : ''
+                        }`}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || subscribed}
+                      className="btn-mission-primary min-h-[44px] shrink-0"
+                    >
+                      {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                      <span>{isSubmitting ? 'Sending...' : 'Subscribe'}</span>
+                    </button>
+                  </div>
+
+                  {isVerifiedUser && (
+                    <p className="text-[11px] font-mono text-emerald-300/90">
+                      Signed in as verified operator ({user.email}) — code verification skipped.
+                    </p>
+                  )}
+
+                  {emailError && (
+                    <p role="alert" className="flex items-center gap-1.5 text-xs text-red-400">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{emailError}</span>
+                    </p>
+                  )}
                 </form>
               )}
             </div>

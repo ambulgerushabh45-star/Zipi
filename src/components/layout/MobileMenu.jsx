@@ -1,14 +1,16 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X, User, ShoppingBag, Heart } from 'lucide-react';
+import { X, User, ShoppingBag, Heart, LogOut, Shield } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NAV_ITEMS } from '@/data/navigation';
 import { useShop } from '@/hooks/useShop';
+import { useAuth } from '@/context/AuthContext';
 import Logo from './Logo';
 
 export default function MobileMenu({ open, onClose, onOpenCart, onOpenAccount }) {
   const [expandedId, setExpandedId] = useState(null);
   const { cartCount, wishlist } = useShop();
+  const { user, role, logout } = useAuth();
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -110,17 +112,63 @@ export default function MobileMenu({ open, onClose, onOpenCart, onOpenAccount })
 
           {/* Account & Cart Quick Access */}
           <div className="mt-6 pt-4 border-t border-white/10 flex flex-col space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAccount?.();
-              }}
-              className="flex min-h-[44px] items-center gap-3 py-2 text-base font-bold text-[#F8FAFC] hover:text-[#00C8FF] transition-colors"
-            >
-              <User className="h-5 w-5 text-[#00C8FF]" />
-              <span>Sign In / Account</span>
-            </button>
+            {user ? (
+              <div className="mb-2 space-y-1 rounded-2xl border border-white/10 bg-[#101B2B]/70 p-3">
+                <div className="flex items-center gap-3 pb-2 border-b border-white/10">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#00C8E8]/50 bg-[#00C8E8]/15 font-mono text-sm font-bold text-[#00C8E8]">
+                    {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-white">{user.name}</p>
+                    <p className="truncate font-mono text-[11px] text-[#AAB7C6]">{user.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAccount?.();
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 py-2 text-sm font-bold text-[#F8FAFC] hover:text-[#00C8FF] transition-colors"
+                >
+                  <User className="h-4 w-4 text-[#00C8FF]" />
+                  <span>Account</span>
+                </button>
+                {role === 'admin' && (
+                  <Link
+                    to="/admin/inquiries"
+                    onClick={onClose}
+                    className="flex min-h-[44px] w-full items-center gap-3 py-2 text-sm font-bold text-cyan-300 hover:text-white transition-colors"
+                  >
+                    <Shield className="h-4 w-4" />
+                    <span>Admin Console</span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    onClose();
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 py-2 text-sm font-bold text-red-400 hover:text-red-300 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAccount?.();
+                }}
+                className="flex min-h-[44px] items-center gap-3 py-2 text-base font-bold text-[#F8FAFC] hover:text-[#00C8FF] transition-colors"
+              >
+                <User className="h-5 w-5 text-[#00C8FF]" />
+                <span>Sign in</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion, useScroll } from 'framer-motion';
 import { Heart, Menu, Search, ShoppingBag, User, LogOut, ChevronDown, Shield } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useShop } from '@/hooks/useShop';
 import { useMegaMenu } from '@/hooks/useMegaMenu';
 import { NAV_ITEMS } from '@/data/navigation';
@@ -11,16 +11,17 @@ import Logo from './Logo';
 import MegaMenuPanel from './MegaMenuPanel';
 import MobileMenu from './MobileMenu';
 import SearchOverlay from './SearchOverlay';
-import AuthModal from '../auth/AuthModal';
+import AccountModal from './AccountModal';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Navbar({ onOpenCart, introActive = false }) {
   const { cartCount, wishlist } = useShop();
-  const { user, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const { pathname, search, hash } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [utcTime, setUtcTime] = useState('');
   const { activeId, open, close, clearTimer } = useMegaMenu();
@@ -39,6 +40,7 @@ export default function Navbar({ onOpenCart, introActive = false }) {
 
   const headerRef = useRef(null);
   const panelRef = useRef(null);
+  const accountMenuRef = useRef(null);
   const triggerRefs = useRef({});
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
@@ -79,8 +81,27 @@ export default function Navbar({ onOpenCart, introActive = false }) {
 
   useEffect(() => {
     setMenuOpen(false);
+    setAccountMenuOpen(false);
     close(true);
   }, [pathname, search, hash, close]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+    const handlePointer = (e) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointer);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointer);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [accountMenuOpen]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -135,22 +156,22 @@ export default function Navbar({ onOpenCart, introActive = false }) {
           }`}
         >
           <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-[10px] font-mono text-[#AAB7C6]">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1.5 font-bold text-[#00C8E8]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#00C8E8] animate-pulse shadow-[0_0_8px_#00C8E8]" />
-                  <span>FLEET TELEMETRY // ACTIVE</span>
-                </span>
-                <span className="text-white/20">|</span>
-                <span className="text-slate-300">NON-WEAPONIZED ISR DEFENCE &amp; PRECISION AGRI</span>
-              </div>
-              <div className="flex items-center gap-4 text-slate-300">
-                <span className="flex items-center gap-1.5">
-                  <span className="text-[#00C8E8] font-bold">C2 LINK:</span>
-                  <span>AES-256 ENCRYPTED</span>
-                </span>
-                <span className="text-white/20">|</span>
-                <span className="font-bold text-[#00C8E8]">{utcTime || '12:00:00 UTC'}</span>
-              </div>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5 font-bold text-[#00C8E8]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#00C8E8] animate-pulse shadow-[0_0_8px_#00C8E8]" />
+                <span>FLEET TELEMETRY // ACTIVE</span>
+              </span>
+              <span className="text-white/20">|</span>
+              <span className="text-slate-300">NON-WEAPONIZED ISR DEFENCE &amp; PRECISION AGRI</span>
+            </div>
+            <div className="flex items-center gap-4 text-slate-300">
+              <span className="flex items-center gap-1.5">
+                <span className="text-[#00C8E8] font-bold">C2 LINK:</span>
+                <span>AES-256 ENCRYPTED</span>
+              </span>
+              <span className="text-white/20">|</span>
+              <span className="font-bold text-[#00C8E8]">{utcTime || '12:00:00 UTC'}</span>
+            </div>
           </div>
         </div>
 
@@ -183,79 +204,97 @@ export default function Navbar({ onOpenCart, introActive = false }) {
             </button>
 
             {user ? (
-            {user ? (
-              // User is logged in - show avatar with dropdown
-              <div className="relative hidden min-[1440px]:inline-flex">
+              <div ref={accountMenuRef} className="relative hidden xl:inline-flex">
                 <button
                   type="button"
-                  onClick={() => setAccountOpen(!accountOpen)}
-                  className="relative min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-[#F5F8FC] transition-all duration-200 hover:border-[#00C8E8] hover:bg-[#162438] hover:text-[#00C8E8] active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-[#00C8E8]"
+                  onClick={() => {
+                    close();
+                    setAccountMenuOpen((prev) => !prev);
+                  }}
+                  className="relative inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-[#F5F8FC] transition-all duration-200 hover:border-[#00C8E8] hover:bg-[#162438] hover:text-[#00C8E8] active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-[#00C8E8]"
                   aria-label="Account menu"
-                  aria-expanded={accountOpen}
+                  aria-expanded={accountMenuOpen}
                   aria-haspopup="true"
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/40">
-                    <span className="text-xs font-bold font-mono">
-                      {user.name?.charAt(0).toUpperCase() || 'U'}
-                    </span>
-                  </div>
-                  <ChevronDown className="h-4 w-4 text-zinc-400 transition-transform duration-200" style={{ transform: accountOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 font-mono text-xs font-bold">
+                    {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                  </span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200"
+                    style={{ transform: accountMenuOpen ? 'rotate(180deg)' : 'rotate(0)' }}
+                  />
                 </button>
 
-                {/* Account Dropdown */}
                 <AnimatePresence>
-                  {accountOpen && (
+                  {accountMenuOpen && (
                     <motion.div
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
-                      className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-white/10 bg-neutral-900 p-2 shadow-2xl z-50"
+                      className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-white/10 bg-[#080F1B] p-2 shadow-2xl z-50"
                     >
                       <div className="px-3 py-2 border-b border-white/10">
                         <p className="text-xs font-medium text-white truncate">{user.name}</p>
                         <p className="text-[10px] text-zinc-400 truncate">{user.email}</p>
                         <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/20 text-cyan-400 text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 mt-1">
-                          {user.role === 'admin' ? 'ADMIN' : 'OPERATOR'}
+                          {role === 'admin' ? 'ADMIN' : 'OPERATOR'}
                         </span>
                       </div>
                       <button
-                        onClick={() => logout().then(() => setAccountOpen(false))}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-red-400 hover:bg-white/5 rounded-xl transition-colors"
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setAccountModalOpen(true);
+                        }}
+                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-200 hover:bg-white/5 hover:text-[#00C8E8] rounded-xl transition-colors"
+                      >
+                        <User className="h-4 w-4" />
+                        <span>Account</span>
+                      </button>
+                      {role === 'admin' && (
+                        <Link
+                          to="/admin/inquiries"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-cyan-300 hover:bg-white/5 rounded-xl transition-colors"
+                        >
+                          <Shield className="h-4 w-4" />
+                          <span>Admin Console</span>
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          logout();
+                        }}
+                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-red-400 hover:bg-white/5 rounded-xl transition-colors"
                       >
                         <LogOut className="h-4 w-4" />
-                        Sign Out
-                      </button>
-                      <button
-                        onClick={() => setAccountOpen(false)}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-400 hover:bg-white/5 hover:text-white rounded-xl transition-colors"
-                      >
-                        <Shield className="h-4 w-4" />
-                        Account Settings
+                        <span>Sign out</span>
                       </button>
                     </motion.div>
-                  </AnimatePresence>
-                </div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
-              // User is not logged in - show sign in button
               <button
                 type="button"
                 onClick={() => {
                   close();
-                  setAccountOpen(true);
+                  setAccountModalOpen(true);
                 }}
-                className="relative hidden min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-[#F5F8FC] transition-all duration-200 hover:border-[#00C8E8] hover:bg-[#162438] hover:text-[#00C8E8] active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-[#00C8E8] min-[1440px]:inline-flex"
-                aria-label="Sign In or Account"
+                className="relative hidden xl:inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-[#F5F8FC] transition-all duration-200 hover:border-[#00C8E8] hover:bg-[#162438] hover:text-[#00C8E8] active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-[#00C8E8]"
+                aria-label="Sign in"
               >
                 <User className="h-4 w-4" />
-                <span className="hidden xl:inline">Account</span>
+                <span>Sign in</span>
               </button>
             )}
 
             <Link
               to="/wishlist"
               onClick={close}
-              className={`${iconBtn} hidden min-[1440px]:flex`}
+              className={`${iconBtn} hidden xl:flex`}
               aria-label={`Wishlist, ${wishlist.length} items`}
             >
               <Heart className="h-5 w-5" />
@@ -337,10 +376,10 @@ export default function Navbar({ onOpenCart, introActive = false }) {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onOpenCart={onOpenCart}
-        onOpenAccount={() => setAccountOpen(true)}
+        onOpenAccount={() => setAccountModalOpen(true)}
       />
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
+      <AccountModal open={accountModalOpen} onClose={() => setAccountModalOpen(false)} />
     </>
   );
 }
@@ -363,4 +402,3 @@ function CountBadge({ value, tone = 'cyan', shouldReduceMotion = false }) {
     </motion.span>
   );
 }
-

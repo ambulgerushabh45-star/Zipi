@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   fetchAuthMe,
   submitAuthLogin,
@@ -23,9 +23,11 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     try {
       const data = await fetchAuthMe();
-      setUser(data.user);
+      setUser(data?.user || null);
+      return data?.user || null;
     } catch {
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -35,123 +37,153 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
-  const register = async ({ email, password, name, company }) => {
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      setUser(null);
+    };
+    window.addEventListener('zipi:auth-expired', handleAuthExpired);
+    return () => window.removeEventListener('zipi:auth-expired', handleAuthExpired);
+  }, []);
+
+  const register = useCallback(async ({ email, password, name, company }) => {
     setError(null);
     try {
       const data = await submitAuthRegister({ email, password, name, company });
-      return { success: true, message: data.message };
+      return { success: true, message: data?.message || 'If the email is valid, a verification code has been sent.' };
     } catch (err) {
-      const message = err.fields?.email || err.message;
+      const message = err.fields?.email || err.message || 'Unable to register right now.';
       setError(message);
       return { success: false, message };
     }
-  };
+  }, []);
 
-  const verifyEmail = async ({ email, code }) => {
+  const verifyEmail = useCallback(async ({ email, code }) => {
     setError(null);
     try {
       const data = await submitAuthVerifyEmail({ email, code });
-      // Refresh user to get updated emailVerified status
-      await refreshUser();
-      return { success: true, message: data.message };
+      return { success: true, message: data?.message || 'Email verified successfully.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Invalid or expired code.';
+      setError(message);
+      return { success: false, message };
     }
-  };
+  }, []);
 
-  const resendCode = async ({ email, purpose }) => {
+  const resendCode = useCallback(async ({ email, purpose }) => {
     setError(null);
     try {
       const data = await submitAuthResendCode({ email, purpose });
-      return { success: true, message: data.message };
+      return { success: true, message: data?.message || 'If the email is valid, a new code has been sent.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Unable to resend code right now.';
+      setError(message);
+      return { success: false, message };
     }
-  };
+  }, []);
 
-  const login = async ({ email, password }) => {
+  const login = useCallback(async ({ email, password }) => {
     setError(null);
     try {
       const data = await submitAuthLogin({ email, password });
-      setUser(data.user);
-      return { success: true, message: data.message };
+      const nextUser = data?.user
+        ? { ...data.user, emailVerified: data.user.emailVerified ?? true }
+        : null;
+      setUser(nextUser);
+      return { success: true, user: nextUser, message: data?.message || 'Signed in successfully.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Email or password is incorrect.';
+      setError(message);
+      return { success: false, message, code: err.code || null };
     }
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     setError(null);
     try {
       await submitAuthLogout();
-      setUser(null);
-      return { success: true };
     } catch {
-      // Even if logout fails on server, clear local state
+      // Clear local session state even if logout call fails
+    } finally {
       setUser(null);
-      return { success: true };
     }
-  };
+    return { success: true };
+  }, []);
 
-  const forgotPassword = async ({ email }) => {
+  const forgotPassword = useCallback(async ({ email }) => {
     setError(null);
     try {
       const data = await submitAuthForgotPassword({ email });
-      return { success: true, message: data.message };
+      return { success: true, message: data?.message || 'If the email is valid, a reset code has been sent.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Unable to process request.';
+      setError(message);
+      return { success: false, message };
     }
-  };
+  }, []);
 
-  const resetPassword = async ({ email, code, password }) => {
+  const resetPassword = useCallback(async ({ email, code, password }) => {
     setError(null);
     try {
       const data = await submitAuthResetPassword({ email, code, password });
-      return { success: true, message: data.message };
+      return { success: true, message: data?.message || 'Password reset successfully.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Unable to reset password.';
+      setError(message);
+      return { success: false, message };
     }
-  };
+  }, []);
 
-  const changePassword = async ({ currentPassword, newPassword }) => {
+  const changePassword = useCallback(async ({ currentPassword, newPassword }) => {
     setError(null);
     try {
       const data = await submitAuthChangePassword({ currentPassword, newPassword });
-      return { success: true, message: data.message };
+      setUser(null);
+      return { success: true, message: data?.message || 'Password changed successfully.' };
     } catch (err) {
-      setError(err.message);
-      return { success: false, message: err.message };
+      const message = err.message || 'Unable to change password.';
+      setError(message);
+      return { success: false, message };
     }
-  };
+  }, []);
 
-  const value = {
-    user,
-    loading,
-    error,
-    clearError,
-    register,
-    verifyEmail,
-    resendCode,
-    login,
-    logout,
-    forgotPassword,
-    resetPassword,
-    changePassword,
-    refreshUser,
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      role: user?.role || null,
+      loading,
+      error,
+      clearError,
+      register,
+      verifyEmail,
+      resendCode,
+      login,
+      logout,
+      forgotPassword,
+      resetPassword,
+      changePassword,
+      refreshUser,
+    }),
+    [
+      user,
+      loading,
+      error,
+      clearError,
+      register,
+      verifyEmail,
+      resendCode,
+      login,
+      logout,
+      forgotPassword,
+      resetPassword,
+      changePassword,
+      refreshUser,
+    ]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {

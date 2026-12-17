@@ -1,248 +1,273 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2, RotateCcw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Loader2, AlertCircle, MailCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { submitEnquiryVerification } from '@/lib/api';
 
-export default function VerifyCode({ email, purpose = 'verify_email', onSuccess, onBack }) {
+export default function VerifyCode({
+  email,
+  purpose = 'verify_email',
+  onSuccess,
+  onBack,
+  onVerifyCode,
+  backLabel = 'Back to Sign In',
+  initialCooldown = 60,
+}) {
   const { verifyEmail, resendCode } = useAuth();
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState('');
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(initialCooldown);
   const [resendSuccess, setResendSuccess] = useState(false);
-  const inputRefs = useRef(Array(6).fill(null).map(() => useRef(null)));
+  const inputRefs = useRef([]);
+  const submittingRef = useRef(false);
 
-  // Handle paste event
-  const handlePaste = useCallback((e) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').trim().replace(/\D/g, '').slice(0, 6);
-    if (pasted.length > 0) {
-      const digits = pasted.split('');
-      digits.forEach((digit, i) => {
-        if (i < 6) setCode((prev) => {
-          const next = [...prev];
-          next[i] = digit;
-          return next;
-        });
-      });
-      // Focus next empty or last
+  const submitCode = useCallback(
+    async (digits) => {
+      const codeStr = digits.join('');
+      if (codeStr.length !== 6 || submittingRef.current) return;
+
+      submittingRef.current = true;
+      setIsSubmitting(true);
+      setError('');
+
+      try {
+        if (onVerifyCode) {
+          await onVerifyCode(codeStr);
+        } else if (purpose === 'enquiry') {
+          await submitEnquiryVerification({ email, code: codeStr, purpose: 'enquiry' });
+        } else {
+          const res = await verifyEmail({ email, code: codeStr });
+          if (!res.success) {
+            throw new Error(res.message || 'Invalid or expired code.');
+          }
+        }
+        onSuccess?.(codeStr);
+      } catch (err) {
+        setError(err?.message || 'Invalid or expired code.');
+        setCode(['', '', '', '', '', '']);
+        setFocusedIndex(0);
+        inputRefs.current[0]?.focus();
+      } finally {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
+    },
+    [email, purpose, verifyEmail, onVerifyCode, onSuccess]
+  );
+
+  const handlePaste = useCallback(
+    (e) => {
+      e.preventDefault();
+      const pasted = e.clipboardData.getData('text').trim().replace(/\D/g, '').slice(0, 6);
+      if (!pasted) return;
+      const nextCode = ['', '', '', '', '', ''];
+      for (let i = 0; i < pasted.length; i += 1) {
+        nextCode[i] = pasted[i];
+      }
+      setCode(nextCode);
       const nextIndex = Math.min(pasted.length, 5);
       setFocusedIndex(nextIndex);
-      inputRefs.current[nextIndex]?.current?.focus();
-    }
-  }, []);
+      inputRefs.current[nextIndex]?.focus();
+      if (pasted.length === 6) {
+        submitCode(nextCode);
+      }
+    },
+    [submitCode]
+  );
 
   const handleChange = (index, value) => {
-    if (!/^\d*$/.test(value)) return;
-    const nextCode = [...code];
-    nextCode[index] = value.slice(-1);
-    setCode(nextCode);
+    const clean = value.replace(/\D/g, '');
+    if (value && !clean) return;
 
-    if (value && index < 5) {
-      setFocusedIndex(index + 1);
-      inputRefs.current[index + 1]?.current?.focus();
-    } else if (!value && index > 0) {
-      setFocusedIndex(index - 1);
-      inputRefs.current[index - 1]?.current?.focus();
+    if (clean.length > 1) {
+      const nextCode = [...code];
+      const chars = clean.slice(0, 6 - index).split('');
+      chars.forEach((ch, offset) => {
+        nextCode[index + offset] = ch;
+      });
+      setCode(nextCode);
+      const focusIdx = Math.min(index + chars.length, 5);
+      setFocusedIndex(focusIdx);
+      inputRefs.current[focusIdx]?.focus();
+      if (nextCode.every((d) => d !== '')) {
+        submitCode(nextCode);
+      }
+      return;
     }
 
-    // Auto-submit when all filled
+    const nextCode = [...code];
+    nextCode[index] = clean;
+    setCode(nextCode);
+    if (error) setError('');
+
+    if (clean && index < 5) {
+      setFocusedIndex(index + 1);
+      inputRefs.current[index + 1]?.focus();
+    }
+
     if (nextCode.every((d) => d !== '')) {
-      setTimeout(() => handleSubmit(), 100);
+      submitCode(nextCode);
     }
   };
 
   const handleKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !code[index] && index > 0) {
       setFocusedIndex(index - 1);
-      inputRefs.current[index - 1]?.current?.focus();
+      inputRefs.current[index - 1]?.focus();
     } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
       setFocusedIndex(index - 1);
-      inputRefs.current[index - 1]?.current?.focus();
+      inputRefs.current[index - 1]?.focus();
     } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
       setFocusedIndex(index + 1);
-      inputRefs.current[index + 1]?.current?.focus();
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
-  const handleSubmit = useCallback(async () => {
-    const codeStr = code.join('');
-    if (codeStr.length !== 6) return;
-
-    setIsSubmitting(true);
+  const handleResend = async () => {
+    if (resendCooldown > 0 || isResending) return;
+    setIsResending(true);
     setError('');
+    setResendSuccess(false);
 
-    try {
-      const response = await fetch('/api/auth/verify-email', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-csrf-token': document.cookie.match(/csrf_token=([^;]+)/)?.[1] || '',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, code: codeStr }),
-      });
+    const res = await resendCode({ email, purpose });
+    setIsResending(false);
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Verification failed');
-
-      onSuccess?.();
-    } catch (err) {
-      setError(err.message || 'Invalid or expired code');
-      // Clear code on error
-      setCode(['', '', '', '', '', '']);
-      setFocusedIndex(0);
-      inputRefs.current[0]?.current?.focus();
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [email, purpose, code, onSuccess]);
-
-  const handleResend = useCallback(async () => {
-    if (resendCooldown > 0) return;
-
-    try {
-      const response = await fetch('/api/auth/resend-code', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-csrf-token': document.cookie.match(/csrf_token=([^;]+)/)?.[1] || '',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, purpose }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to resend code');
-
+    if (res.success) {
       setResendCooldown(60);
       setResendSuccess(true);
-      setTimeout(() => setResendSuccess(false), 3000);
-    } catch (err) {
-      setError(err.message || 'Failed to resend code');
+      window.setTimeout(() => setResendSuccess(false), 4000);
+    } else {
+      setError(res.message || 'Unable to resend code right now.');
     }
-  }, [email, purpose]);
+  };
 
-  // Countdown timer
   useEffect(() => {
-    if (resendCooldown > 0) {
-      const timer = setInterval(() => {
-        setResendCooldown((prev) => prev - 1);
-      }, 1000);
-      return () => clearInterval(timer);
-    }
+    if (resendCooldown <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, [resendCooldown]);
 
-  // Auto-focus first input
   useEffect(() => {
-    inputRefs.current[0]?.current?.focus();
+    const t = window.setTimeout(() => inputRefs.current[0]?.focus(), 60);
+    return () => window.clearTimeout(t);
   }, []);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -16 }}
+      exit={{ opacity: 0, y: -12 }}
       className="space-y-4"
-      initial={false}
     >
       <div className="text-center space-y-2">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-950/70 text-cyan-400 shadow-[0_0_30px_rgba(0,229,255,0.4)]"
-        >
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </motion.div>
-        <h3 className="font-display text-xl font-bold text-white">
-          Enter 6-Digit Code
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#00C8E8]/50 bg-[#101B2B] text-[#00C8E8] shadow-[0_0_24px_rgba(0,200,232,0.3)]">
+          <MailCheck className="h-7 w-7" />
+        </div>
+        <h3 className="font-display text-xl font-bold text-[#F5F8FC]">
+          Enter 6-Digit Verification Code
         </h3>
-        <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-          A verification code has been sent to <strong className="text-white truncate max-w-[200px] block">{email}</strong>.
+        <p className="text-xs text-[#AAB7C6] max-w-xs mx-auto leading-relaxed">
+          If the address is valid, a 6-digit code was sent to{' '}
+          <strong className="text-white break-all">{email}</strong>.
         </p>
-        {resendSuccess && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-xs text-green-400"
-          >
-            New code sent successfully
-          </motion.div>
-        )}
       </div>
 
-      {error && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-red-400 text-xs"
+      {resendSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-2.5 text-center text-xs text-emerald-300"
         >
-          <AlertCircle className="h-4 w-5 shrink-0" />
-          <span className="text-sm">{error}</span>
-        </motion.div>
+          If the email is valid, a new code has been sent.
+        </div>
       )}
 
-      <div className="flex items-center justify-center gap-2">
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-red-300 text-xs"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div
+        className="flex items-center justify-center gap-1.5 sm:gap-2"
+        role="group"
+        aria-label="6-digit verification code"
+      >
         {code.map((digit, index) => (
-          <motion.input
+          <input
             key={index}
-            ref={inputRefs.current[index]}
+            ref={(el) => {
+              inputRefs.current[index] = el;
+            }}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={1}
-            value={code[index]}
+            value={digit}
+            aria-label={`Verification digit ${index + 1} of 6`}
+            autoComplete={index === 0 ? 'one-time-code' : 'off'}
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={handlePaste}
-            onFocus={() => setFocusedIndex(index)}
-            autoComplete="one-time-code"
-            className={`w-10 h-12 sm:w-12 sm:h-14 text-center text-2xl sm:text-3xl font-bold font-mono rounded-xl border-2 transition-all ${
+            onFocus={(e) => {
+              setFocusedIndex(index);
+              e.target.select();
+            }}
+            className={`w-10 h-12 sm:w-11 sm:h-13 text-center text-xl sm:text-2xl font-bold font-mono rounded-xl border-2 text-white transition-all outline-none ${
               focusedIndex === index
-                ? 'border-cyan-400 bg-cyan-500/10 shadow-[0_0_16px_rgba(0,229,255,0.3)]'
-                : code[index]
-                  ? 'border-green-500/50 bg-green-500/5'
+                ? 'border-[#00C8E8] bg-[#00C8E8]/10 shadow-[0_0_16px_rgba(0,200,232,0.3)]'
+                : digit
+                  ? 'border-emerald-400/50 bg-emerald-500/5'
                   : 'border-white/15 bg-white/5'
-            } focus-visible:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50`}
-            onFocus={(e) => e.target.select()}
+            } focus-visible:ring-2 focus-visible:ring-[#00C8E8]/50`}
           />
         ))}
-      </motion.div>
-
-      <div className="flex items-center justify-center gap-4 pt-2">
-        <button
-          onClick={handleResend}
-          disabled={resendCooldown > 0 || isSubmitting}
-          className="text-xs font-mono text-cyan-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {resendCooldown > 0
-            ? `Resend in ${resendCooldown}s`
-            : isSubmitting
-              ? <Loader2 className="inline h-3 w-3 animate-spin" />
-              : 'Resend Code'}
-        </button>
       </div>
-
-      {resendSuccess && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-xs text-green-400 text-center"
-        >
-          New code sent successfully
-        </motion.div>
-      )}
 
       <button
         type="button"
-        onClick={onBack}
-        className="w-full mt-4 rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white/70 hover:bg-white/10 hover:text-white transition"
+        disabled={isSubmitting || code.some((d) => !d)}
+        onClick={() => submitCode(code)}
+        className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-full bg-[#00C8E8] py-3 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.4)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        Back to Sign In
+        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+        <span>{isSubmitting ? 'Verifying...' : 'Verify Code'}</span>
       </button>
+
+      <div className="flex items-center justify-center">
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resendCooldown > 0 || isSubmitting || isResending}
+          className="min-h-[44px] px-4 text-xs font-mono text-[#00C8E8] hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isResending
+            ? 'Sending code...'
+            : resendCooldown > 0
+              ? `Resend code in ${resendCooldown}s`
+              : 'Resend 6-digit code'}
+        </button>
+      </div>
+
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="w-full min-h-[44px] rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#AAB7C6] hover:bg-white/10 hover:text-white transition"
+        >
+          {backLabel}
+        </button>
+      )}
     </motion.div>
   );
 }
-
-export default VerifyCode;

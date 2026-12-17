@@ -10,6 +10,7 @@ import CompareTray from '@/components/product/CompareTray';
 import { GlowCursor, PageTransition } from '@/components/motion';
 import IntroVideo from '@/components/IntroVideo';
 import { AuthProvider } from '@/context/AuthContext';
+import { AdminRoute } from '@/components/auth/ProtectedRoute';
 
 import HomePage from '@/pages/HomePage';
 import DefencePage from '@/pages/DefencePage';
@@ -86,7 +87,14 @@ function App() {
               <Route path="/wishlist" element={<WishlistPage onOpenShowcase={openShowcase} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
-              <Route path="/admin/inquiries" element={<AdminInquiriesPage />} />
+              <Route
+                path="/admin/inquiries"
+                element={
+                  <AdminRoute>
+                    <AdminInquiriesPage />
+                  </AdminRoute>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </PageTransition>

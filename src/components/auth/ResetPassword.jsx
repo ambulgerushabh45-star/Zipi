@@ -1,321 +1,321 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2, Lock, Eye, EyeOff, AlertCircle, AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Loader2, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
-export default function ResetPassword({ email, onBack, onSuccess }) {
+const COMMON_PASSWORDS = new Set([
+  'password', 'password123', 'password1', '123456', '123456789', '12345678',
+  'qwerty', 'qwerty123', 'abc123', 'letmein', 'welcome', 'welcome123', 'admin', 'admin123',
+]);
+
+export default function ResetPassword({ email: initialEmail = '', onBack, onSuccess }) {
+  const { resetPassword, resendCode } = useAuth();
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(60);
+  const [resendSuccess, setResendSuccess] = useState(false);
   const [error, setError] = useState('');
-  const [step, setStep] = useState('code'); // 'code' | 'password' | 'success'
-  const inputRefs = useRef(Array(6).fill(null).map(() => useRef(null)));
+  const [done, setDone] = useState(false);
+  const inputRefs = useRef([]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => inputRefs.current[0]?.focus(), 60);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const handlePaste = useCallback((e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').trim().replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const nextCode = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i += 1) {
+      nextCode[i] = pasted[i];
+    }
+    setCode(nextCode);
+    const nextIdx = Math.min(pasted.length, 5);
+    setFocusedIndex(nextIdx);
+    inputRefs.current[nextIdx]?.focus();
+  }, []);
 
   const handleCodeChange = (index, value) => {
-    if (!/^\d*$/.test(value)) return;
+    const clean = value.replace(/\D/g, '');
+    if (value && !clean) return;
+
     const nextCode = [...code];
-    nextCode[index] = value.slice(-1);
+    nextCode[index] = clean.slice(-1);
     setCode(nextCode);
+    if (error) setError('');
 
-    if (value && index < 5) {
-      inputRefs.current[index + 1]?.current?.focus();
-    } else if (!value && index > 0) {
-      inputRefs.current[index - 1]?.current?.focus();
-    }
-
-    if (nextCode.every((d) => d !== '')) {
-      setTimeout(() => handleCodeSubmit(), 100);
+    if (clean && index < 5) {
+      setFocusedIndex(index + 1);
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
-  const handleCodeSubmit = async () => {
-    const codeStr = code.join('');
-    if (codeStr.length !== 6) return;
+  const handleKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !code[index] && index > 0) {
+      setFocusedIndex(index - 1);
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      setFocusedIndex(index - 1);
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      setFocusedIndex(index + 1);
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
 
-    try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-csrf-token': document.cookie.match(/csrf_token=([^;]+)/)?.[1] || '',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, code: codeStr }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Invalid or expired code');
-
-      setStep('password');
-      inputRefs.current[0]?.current?.focus();
-    } catch (err) {
-      setError(err.message || 'Invalid or expired code');
-      setCode(['', '', '', '', '', '']);
-      inputRefs.current[0]?.current?.focus();
+  const handleResend = async () => {
+    if (resendCooldown > 0 || isResending || !email.trim()) return;
+    setIsResending(true);
+    setError('');
+    const res = await resendCode({ email: email.trim(), purpose: 'reset_password' });
+    setIsResending(false);
+    if (res.success) {
+      setResendCooldown(60);
+      setResendSuccess(true);
+      window.setTimeout(() => setResendSuccess(false), 4000);
+    } else {
+      setError(res.message || 'Unable to resend reset code.');
     }
   };
 
   const validatePassword = () => {
-    if (!password) return 'Password is required';
-    if (password.length < 10) return 'Password must be at least 10 characters';
-    if (password.length > 128) return 'Password too long (max 128 characters)';
-    if (password.toLowerCase() === email.toLowerCase()) return 'Password must not match email';
-    const commonPasswords = ['password', 'password123', '123456789', 'qwerty123', 'letmein', 'welcome123'];
-    if (commonPasswords.includes(password.toLowerCase())) return 'Password is too common';
+    if (!email.trim()) return 'Email is required.';
+    if (code.join('').length !== 6) return 'Please enter the 6-digit reset code.';
+    if (!password) return 'New password is required.';
+    if (password.length < 10 || password.length > 128) return 'Password must be between 10 and 128 characters.';
+    if (password.toLowerCase() === email.trim().toLowerCase()) return 'Password must not match your email.';
+    if (COMMON_PASSWORDS.has(password.toLowerCase())) return 'Password is too common.';
+    const cats = [
+      /[a-z]/.test(password),
+      /[A-Z]/.test(password),
+      /\d/.test(password),
+      /[^a-zA-Z0-9]/.test(password),
+    ].filter(Boolean).length;
+    if (cats < 3) return 'Use at least 3 of: lowercase, uppercase, number, special character.';
     return null;
   };
 
-  const handlePasswordSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const err = validatePassword();
-    if (err) return setError(err);
+    const validationErr = validatePassword();
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
 
     setIsSubmitting(true);
     setError('');
+    const res = await resetPassword({
+      email: email.trim(),
+      code: code.join(''),
+      password,
+    });
+    setIsSubmitting(false);
 
-    try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-csrf-token': document.cookie.match(/csrf_token=([^;]+)/)?.[1] || '',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, code: code.join(''), password }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to reset password');
-
-      setStep('success');
-    } catch (err) {
-      setError(err.message || 'Failed to reset password');
-    } finally {
-      setIsSubmitting(false);
+    if (res.success) {
+      setDone(true);
+    } else {
+      setError(res.message || 'Invalid or expired reset code.');
     }
-  }, [email, code, password]);
+  };
+
+  if (done) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center space-y-4 py-2"
+      >
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-950/60 text-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.35)]">
+          <CheckCircle2 className="h-8 w-8" />
+        </div>
+        <h3 className="font-display text-xl font-bold text-[#F5F8FC]">Password Reset Complete</h3>
+        <p className="text-xs text-[#AAB7C6] max-w-xs mx-auto">
+          Your password has been updated and active sessions cleared. Please sign in with your new password.
+        </p>
+        <button
+          type="button"
+          onClick={() => onSuccess?.()}
+          className="w-full min-h-[44px] rounded-full bg-[#00C8E8] py-3 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.45)] hover:brightness-110 transition"
+        >
+          Sign In Now
+        </button>
+      </motion.div>
+    );
+  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
+    <motion.form
+      onSubmit={handleSubmit}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -16 }}
+      exit={{ opacity: 0, y: -12 }}
       className="space-y-4"
-      initial={false}
+      noValidate
     >
-      {step === 'code' && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -16 }}
-          className="space-y-4"
+      <div className="text-center space-y-1.5">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#00C8E8]/50 bg-[#101B2B] text-[#00C8E8]">
+          <KeyRound className="h-6 w-6" />
+        </div>
+        <h3 className="font-display text-xl font-bold text-[#F5F8FC]">Set New Password</h3>
+        <p className="text-xs text-[#AAB7C6] max-w-xs mx-auto">
+          Enter the 6-digit code sent to <strong className="text-white break-all">{email || 'your email'}</strong> and choose a new password.
+        </p>
+      </div>
+
+      {resendSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-2.5 text-center text-xs text-emerald-300"
         >
-          <div className="text-center space-y-2">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-950/70 text-cyan-400 shadow-[0_0_30px_rgba(0,229,255,0.4)]"
-            >
-              <Loader2 className="h-8 w-8 animate-spin" />
-            </motion.div>
-            <h3 className="font-display text-xl font-bold text-white">
-              Enter 6-Digit Code
-            </h3>
-            <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-              A reset code has been sent to <strong className="text-white truncate max-w-[200px] block">{email}</strong>.
-            </p>
-          </div>
+          If the email is valid, a new reset code has been sent.
+        </div>
+      )}
 
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-red-400 text-xs"
-            >
-              <AlertTriangle className="h-4 w-5 shrink-0" />
-              <span className="text-sm">{error}</span>
-            </motion.div>
-          )}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-red-300 text-xs"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-400" />
+          <span>{error}</span>
+        </div>
+      )}
 
-          <div className="flex items-center justify-center gap-2">
-            {['', '', '', '', '', ''].map((_, index) => (
-              <input
-                key={index}
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={1}
-                value={code[index]}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '').slice(0, 1);
-                  const nextCode = [...code];
-                  nextCode[index] = val;
-                  setCode(nextCode);
-                  if (val && index < 5) {
-                    document.querySelector(`[data-code-index="${index + 1}"]`)?.focus();
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Backspace' && !code[index] && index > 0) {
-                    document.querySelector(`[data-code-index="${index - 1}"]`)?.focus();
-                  }
-                }}
-                autoComplete="one-time-code"
-                data-code-index={index}
-                className={`w-10 h-12 sm:w-12 sm:h-14 text-center text-2xl sm:text-3xl font-bold font-mono rounded-xl border-2 transition-all ${
-                  document.activeElement === document.querySelector(`[data-code-index="${index}"]`)
-                    ? 'border-cyan-400 bg-cyan-500/10 shadow-[0_0_16px_rgba(0,229,255,0.3)]'
-                    : code[index]
-                      ? 'border-green-500/50 bg-green-500/5'
-                      : 'border-white/15 bg-white/5'
-                } focus-visible:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50`}
-                autoComplete="one-time-code"
-                onFocus={(e) => e.target.select()}
-              />
-            ))}
-          </div>
+      {!initialEmail && (
+        <div>
+          <label htmlFor="reset-email" className="block text-[#AAB7C6] mb-1 text-xs font-mono">
+            Account Email
+          </label>
+          <input
+            id="reset-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="operator@organization.com"
+            className="min-h-[44px] w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#00C8E8]"
+          />
+        </div>
+      )}
 
-          <button
-            onClick={handleCodeSubmit}
-            disabled={isSubmitting}
-            className="w-full mt-4 rounded-full bg-cyan-400 py-3 text-xs font-bold uppercase tracking-wider text-black shadow-[0_0_20px_rgba(0,229,255,0.5)] hover:bg-cyan-300 transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Verify Code
-          </button>
-
+      <div>
+        <span className="block text-[#AAB7C6] mb-1.5 text-xs font-mono text-center">
+          6-Digit Reset Code
+        </span>
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+          {code.map((digit, index) => (
+            <input
+              key={index}
+              ref={(el) => {
+                inputRefs.current[index] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={1}
+              value={digit}
+              aria-label={`Reset code digit ${index + 1} of 6`}
+              autoComplete={index === 0 ? 'one-time-code' : 'off'}
+              onChange={(e) => handleCodeChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={handlePaste}
+              onFocus={(e) => {
+                setFocusedIndex(index);
+                e.target.select();
+              }}
+              className={`w-10 h-11 sm:w-11 sm:h-12 text-center text-xl font-bold font-mono rounded-xl border-2 text-white transition-all outline-none ${
+                focusedIndex === index
+                  ? 'border-[#00C8E8] bg-[#00C8E8]/10'
+                  : digit
+                    ? 'border-emerald-400/50 bg-emerald-500/5'
+                    : 'border-white/15 bg-white/5'
+              } focus-visible:ring-2 focus-visible:ring-[#00C8E8]/50`}
+            />
+          ))}
+        </div>
+        <div className="flex justify-center mt-1">
           <button
             type="button"
-            onClick={() => setError('')}
-            className="w-full mt-4 rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white/70 hover:bg-white/10 hover:text-white transition"
+            onClick={handleResend}
+            disabled={resendCooldown > 0 || isSubmitting || isResending}
+            className="min-h-[40px] px-3 text-[11px] font-mono text-[#00C8E8] hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Back to Sign In
+            {isResending
+              ? 'Sending code...'
+              : resendCooldown > 0
+                ? `Resend in ${resendCooldown}s`
+                : 'Resend reset code'}
           </button>
-        </motion.div>
-      )}
+        </div>
+      </div>
 
-      {step === 'password' && (
-        <motion.form
-          onSubmit={handlePasswordSubmit}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -16 }}
-          className="space-y-4"
-        >
-          <div className="text-center space-y-2">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-green-400/50 bg-green-950/70 text-green-400 shadow-[0_0_30px_rgba(52,211,153,0.4)]"
-            >
-              <CheckCircle2 className="h-8 w-8" />
-            </motion.div>
-            <h3 className="font-display text-xl font-bold text-white">
-              Set New Passcode
-            </h3>
-            <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-              Your code was verified. Set a new passcode below.
-            </p>
-          </div>
-
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-red-400 text-xs"
-            >
-              <AlertTriangle className="h-4 w-5 shrink-0" />
-              <span className="text-sm">{error}</span>
-            </motion.div>
-          )}
-
-          <div>
-            <label className="block text-zinc-400 mb-1 text-xs">New Passcode</label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full rounded-xl border border-white/15 bg-white/5 pl-10 pr-12 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {password && (
-            <div className="mt-2">
-              <div className="flex gap-1 h-1.5" aria-label="Password strength">
-                {['weak', 'medium', 'strong'].map((level, i) => (
-                  <motion.div
-                    key={level}
-                    initial={{ width: 0 }}
-                    animate={{ width: passwordStrength === level || (passwordStrength === 'strong' && i < 2) || (passwordStrength === 'medium' && i === 0) ? '100%' : 0 }}
-                    transition={{ duration: 0.2, delay: i * 0.05 }}
-                    className={`h-1.5 rounded-full flex-1 ${i === 0 ? 'bg-red-500' : i === 1 ? 'bg-yellow-500' : 'bg-green-500'}`} />
-                ))}
-              </motion.div>
-              <p className="mt-1 text-xs font-mono text-zinc-400 capitalize">{passwordStrength} password</p>
-            </div>
-          )}
-
-          <motion.button
-            type="submit"
-            disabled={isSubmitting}
-            whileTap={{ scale: 0.98 }}
-            className="w-full rounded-full bg-cyan-400 py-3 text-xs font-bold uppercase tracking-wider text-black shadow-[0_0_20px_rgba(0,229,255,0.5)] hover:bg-cyan-300 transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : 'Reset Passcode'}
-          </motion.button>
-
+      <div>
+        <label htmlFor="reset-password" className="block text-[#AAB7C6] mb-1 text-xs font-mono">
+          New Password (min 10 chars)
+        </label>
+        <div className="relative">
+          <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <input
+            id="reset-password"
+            type={showPassword ? 'text' : 'password'}
+            required
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (error) setError('');
+            }}
+            placeholder="••••••••••••"
+            className="min-h-[44px] w-full rounded-xl border border-white/15 bg-white/5 pl-10 pr-12 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#00C8E8]"
+          />
           <button
             type="button"
-            onClick={() => { setStep('code'); setCode(['', '', '', '', '', '']); }}
-            className="w-full mt-4 rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white/70 hover:bg-white/10 hover:text-white transition"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-zinc-400 hover:text-white"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            Back to Code Entry
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
-        </motion.form>
-      )}
+        </div>
+      </div>
 
-      {step === 'success' && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center space-y-4"
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-full bg-[#00C8E8] py-3 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.45)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+        <span>{isSubmitting ? 'Updating Password...' : 'Reset Password'}</span>
+      </button>
+
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="w-full min-h-[44px] rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#AAB7C6] hover:bg-white/10 hover:text-white transition"
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-green-400/50 bg-green-950/70 text-green-400 shadow-[0_0_30px_rgba(52,211,153,0.4)]"
-          >
-            <CheckCircle2 className="h-10 w-10" />
-          </motion.div>
-          <h3 className="font-display text-xl font-bold text-white">
-            Passcode Reset Complete
-          </h3>
-          <p className="text-xs text-zinc-400 max-w-xs mx-auto">
-            Your passcode has been reset successfully.
-          </p>
-          <button
-            onClick={() => onSuccess?.()}
-            className="mt-4 w-full rounded-full bg-cyan-400 py-3 text-xs font-bold uppercase tracking-wider text-black shadow-[0_0_20px_rgba(0,229,255,0.5)] hover:bg-cyan-300 transition"
-          >
-            Sign In Now
-          </button>
-        </motion.div>
+          Back to Sign In
+        </button>
       )}
-    </motion.div>
+    </motion.form>
   );
 }
-
-export default ResetPassword;
