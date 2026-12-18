@@ -4,8 +4,8 @@ import {
   submitAuthLogin,
   submitAuthLogout,
   submitAuthRegister,
-  submitAuthVerifyEmail,
-  submitAuthResendCode,
+  submitAuthVerifyLink,
+  submitAuthResendLink,
   submitAuthForgotPassword,
   submitAuthResetPassword,
   submitAuthChangePassword,
@@ -57,13 +57,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const verifyEmail = useCallback(async ({ email, code }) => {
+  const verifyEmail = useCallback(async ({ email, token }) => {
     setError(null);
     try {
-      const data = await submitAuthVerifyEmail({ email, code });
+      const data = await submitAuthVerifyLink({ email, token });
       return { success: true, message: data?.message || 'Email verified successfully.' };
     } catch (err) {
-      const message = err.message || 'Invalid or expired code.';
+      const message = err.message || 'Invalid or expired link.';
       setError(message);
       return { success: false, message };
     }
@@ -72,10 +72,10 @@ export function AuthProvider({ children }) {
   const resendCode = useCallback(async ({ email, purpose }) => {
     setError(null);
     try {
-      const data = await submitAuthResendCode({ email, purpose });
-      return { success: true, message: data?.message || 'If the email is valid, a new code has been sent.' };
+      const data = await submitAuthResendLink({ email, purpose });
+      return { success: true, message: data?.message || 'If the email is valid, a new link has been sent.' };
     } catch (err) {
-      const message = err.message || 'Unable to resend code right now.';
+      const message = err.message || 'Unable to resend link right now.';
       setError(message);
       return { success: false, message };
     }
@@ -113,7 +113,7 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const data = await submitAuthForgotPassword({ email });
-      return { success: true, message: data?.message || 'If the email is valid, a reset code has been sent.' };
+      return { success: true, message: data?.message || 'If the email is valid, a reset link has been sent.' };
     } catch (err) {
       const message = err.message || 'Unable to process request.';
       setError(message);
@@ -121,10 +121,10 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const resetPassword = useCallback(async ({ email, code, password }) => {
+  const resetPassword = useCallback(async ({ email, token, password }) => {
     setError(null);
     try {
-      const data = await submitAuthResetPassword({ email, code, password });
+      const data = await submitAuthResetPassword({ email, token, password });
       return { success: true, message: data?.message || 'Password reset successfully.' };
     } catch (err) {
       const message = err.message || 'Unable to reset password.';

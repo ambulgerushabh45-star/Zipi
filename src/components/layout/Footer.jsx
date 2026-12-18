@@ -4,8 +4,6 @@ import { CheckCircle2, Mail, Shield, Sprout, Loader2, AlertCircle } from 'lucide
 import Logo from './Logo';
 import { CATEGORY_LABELS } from '@/data/products';
 import { useAuth } from '@/context/AuthContext';
-import { submitEnquiryResendCode } from '@/lib/api';
-import VerifyCode from '@/components/auth/VerifyCode';
 
 const HARDWARE_CATEGORIES = ['uav-drones', 'controllers', 'gcs', 'avionics'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -18,7 +16,6 @@ export default function Footer({ onReplayIntro }) {
   const [website, setWebsite] = useState(''); // honeypot
   const [emailError, setEmailError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [verifying, setVerifying] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [zuluTime, setZuluTime] = useState('');
 
@@ -58,14 +55,9 @@ export default function Footer({ onReplayIntro }) {
     setEmailError('');
     setIsSubmitting(true);
 
+    // For now, just show success - in production this would POST to /api/inquiries with type 'newsletter'
     try {
-      if (isVerifiedUser) {
-        setSubscribed(true);
-      } else {
-        await submitEnquiryResendCode({ email: trimmed });
-        setNewsletterEmail(trimmed);
-        setVerifying(true);
-      }
+      setSubscribed(true);
     } catch (err) {
       setEmailError(err?.message || 'Unable to process request right now.');
     } finally {
@@ -113,19 +105,6 @@ export default function Footer({ onReplayIntro }) {
                 >
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
                   <span>Subscribed to ZIPI Drones &amp; Controls technical briefings.</span>
-                </div>
-              ) : verifying ? (
-                <div className="rounded-2xl border border-white/10 bg-[#080F1B]/90 p-5">
-                  <VerifyCode
-                    email={newsletterEmail}
-                    purpose="enquiry"
-                    backLabel="Change Email"
-                    onSuccess={() => {
-                      setVerifying(false);
-                      setSubscribed(true);
-                    }}
-                    onBack={() => setVerifying(false)}
-                  />
                 </div>
               ) : (
                 <form onSubmit={handleSubscribe} noValidate className="space-y-2">

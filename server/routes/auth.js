@@ -6,11 +6,9 @@ import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import EmailCode from '../models/EmailCode.js';
 import RefreshSession from '../models/RefreshSession.js';
+import { sendVerificationLink, sendPasswordResetLink } from '../utils/mailer.js';
 import {
   hashPassword,
-  generateCode,
-  hashCode,
-  verifyCode,
   hashToken,
 } from '../utils/auth.js';
 import { validateEmailAddress, normaliseEmailForRateLimit } from '../utils/emailTrust.js';
@@ -65,8 +63,8 @@ function createAuthLimiter(windowMs, limit, message) {
 }
 
 const registerLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many registration attempts. Please wait an hour.');
-const verifyCodeLimiter = createAuthLimiter(10 * 60 * 1000, 10, 'Too many verification attempts. Please wait 10 minutes.');
-const resendCodeLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many code resend requests. Please wait an hour.');
+const verifyLinkLimiter = createAuthLimiter(10 * 60 * 1000, 10, 'Too many verification attempts. Please wait 10 minutes.');
+const resendLinkLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many link resend requests. Please wait an hour.');
 const loginLimiter = createAuthLimiter(15 * 60 * 1000, 20, 'Too many login attempts. Please wait 15 minutes.');
 const refreshLimiter = createAuthLimiter(60 * 60 * 1000, 100, 'Too many token refreshes. Please wait an hour.');
 const forgotPasswordLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many password reset requests. Please wait an hour.');
@@ -154,74 +152,6 @@ function validatePasswordStrength(password, email, name) {
   return null;
 }
 
-async function sendVerificationCode(email, purpose, ip) {
-  // Check hourly send limit per email and IP
-  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-  const [emailSends, ipSends] = await Promise.all([
-    EmailCode.countDocuments({ email: normaliseEmailForRateLimit(email), purpose, createdAt: { $gte: hourAgo } }),
-    EmailCode.countDocuments({ ip, purpose, createdAt: { $gte: hourAgo } }),
-  ]);
-  if (emailSends >= 5 || ipSends >= 5) {
-    return { allowed: false, reason: 'Too many codes sent. Please wait an hour.' };
-  }
-
-  // Check resend cooldown
-  const recentCode = await EmailCode.findOne({
-    email: normaliseEmailForRateLimit(email),
-    purpose,
-    usedAt: null,
-  }).sort({ createdAt: -1 });
-  if (recentCode && Date.now() - recentCode.createdAt.getTime() < 60 * 1000) {
-    return { allowed: false, reason: 'Please wait 60 seconds before requesting another code.' };
-  }
-
-  const code = generateCode();
-  const codeHash = hashCode(code);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-  await EmailCode.create({
-    email: normaliseEmailForRateLimit(email),
-    purpose,
-    codeHash,
-    expiresAt,
-    ip,
-  });
-
-  // In production, send via email. For now, log to console for dev.
-  console.log(`[DEV] ${purpose} code for ${email}: ${code}`);
-  return { allowed: true, code };
-}
-
-async function consumeCode(email, purpose, providedCode) {
-  const normalised = normaliseEmailForRateLimit(email);
-  const codeDoc = await EmailCode.findOne({
-    email: normalised,
-    purpose,
-    usedAt: null,
-    expiresAt: { $gt: new Date() },
-  }).sort({ createdAt: -1 }).select('+codeHash');
-
-  if (!codeDoc) {
-    return { valid: false, reason: 'Invalid or expired code.' };
-  }
-
-  if (codeDoc.attempts >= 5) {
-    await EmailCode.updateOne({ _id: codeDoc._id }, { usedAt: new Date() });
-    return { valid: false, reason: 'Too many attempts. Please request a new code.' };
-  }
-
-  const isValid = verifyCode(providedCode, codeDoc.codeHash);
-  if (!isValid) {
-    codeDoc.attempts += 1;
-    await codeDoc.save();
-    return { valid: false, reason: 'Invalid or expired code.' };
-  }
-
-  codeDoc.usedAt = new Date();
-  await codeDoc.save();
-  return { valid: true };
-}
-
 function dummyHashCompare() {
   // Constant-time dummy bcrypt compare to prevent timing attacks on unknown users
   return bcrypt.compare('dummy', '$2a$12$dummydummydummydummydummydu');
@@ -271,10 +201,10 @@ router.post('/register', registerLimiter, async (req, res) => {
       });
     }
 
-    // Send verification code (always, to prevent enumeration)
-    await sendVerificationCode(emailValidation.normalised, 'verify_email', req.ip);
+    // Send verification link (always, to prevent enumeration)
+    await sendVerificationLink(emailValidation.normalised, req.ip);
 
-    return res.status(201).json({ message: 'If the email is valid, a verification code has been sent.' });
+    return res.status(201).json({ message: 'If the email is valid, a verification link has been sent.' });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
       console.error('Registration error:', err);
@@ -283,14 +213,14 @@ router.post('/register', registerLimiter, async (req, res) => {
   }
 });
 
-// POST /api/auth/verify-email
-router.post('/verify-email', verifyCodeLimiter, async (req, res) => {
+// POST /api/auth/verify-link
+router.post('/verify-link', verifyLinkLimiter, async (req, res) => {
   try {
     assertSecretsConfigured();
-    const { email, code } = req.body || {};
+    const { email, token } = req.body || {};
 
-    if (!email || !code) {
-      return res.status(400).json({ error: 'Email and code are required.' });
+    if (!email || !token) {
+      return res.status(400).json({ error: 'Email and token are required.' });
     }
 
     const emailValidation = await validateEmailAddress(email);
@@ -298,14 +228,38 @@ router.post('/verify-email', verifyCodeLimiter, async (req, res) => {
       return res.status(400).json({ error: emailValidation.reason });
     }
 
-    const result = await consumeCode(emailValidation.normalised, 'verify_email', code);
-    if (!result.valid) {
-      return res.status(400).json({ error: result.reason });
+    const normalised = normaliseEmailForRateLimit(email);
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    const codeDoc = await EmailCode.findOne({
+      email: normalised,
+      purpose: 'verify_email',
+      usedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 }).select('+codeHash');
+
+    if (!codeDoc) {
+      return res.status(400).json({ error: 'Invalid or expired link.' });
     }
 
-    const user = await User.findOne({ email: emailValidation.normalised });
+    if (codeDoc.attempts >= 5) {
+      await EmailCode.updateOne({ _id: codeDoc._id }, { usedAt: new Date() });
+      return res.status(400).json({ error: 'Too many attempts. Please request a new link.' });
+    }
+
+    const isValid = crypto.timingSafeEqual(Buffer.from(codeDoc.codeHash), Buffer.from(tokenHash));
+    if (!isValid) {
+      codeDoc.attempts += 1;
+      await codeDoc.save();
+      return res.status(400).json({ error: 'Invalid or expired link.' });
+    }
+
+    codeDoc.usedAt = new Date();
+    await codeDoc.save();
+
+    const user = await User.findOne({ email: normalised });
     if (!user) {
-      return res.status(400).json({ error: 'Invalid or expired code.' });
+      return res.status(400).json({ error: 'Invalid or expired link.' });
     }
 
     if (user.emailVerified) {
@@ -318,17 +272,17 @@ router.post('/verify-email', verifyCodeLimiter, async (req, res) => {
     return res.json({ message: 'Email verified successfully.' });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
-      console.error('Verify email error:', err);
+      console.error('Verify link error:', err);
     }
     return res.status(500).json({ error: 'Unable to verify email right now. Please try again.' });
   }
 });
 
-// POST /api/auth/resend-code
-router.post('/resend-code', resendCodeLimiter, async (req, res) => {
+// POST /api/auth/resend-link
+router.post('/resend-link', resendLinkLimiter, async (req, res) => {
   try {
     const { email, purpose } = req.body || {};
-    const allowedPurposes = ['verify_email', 'reset_password', 'enquiry'];
+    const allowedPurposes = ['verify_email', 'reset_password'];
 
     if (!email || !purpose || !allowedPurposes.includes(purpose)) {
       return res.status(400).json({ error: 'Valid email and purpose are required.' });
@@ -337,22 +291,26 @@ router.post('/resend-code', resendCodeLimiter, async (req, res) => {
     const emailValidation = await validateEmailAddress(email);
     if (!emailValidation.valid) {
       // Always respond same to prevent enumeration
-      return res.json({ message: 'If the email is valid, a new code has been sent.' });
+      return res.json({ message: 'If the email is valid, a new link has been sent.' });
     }
 
     const user = await User.findOne({ email: emailValidation.normalised });
-    // For reset_password, user must exist. For verify_email/enquiry, we don't reveal.
+    // For reset_password, user must exist. For verify_email, we don't reveal.
     if (purpose === 'reset_password' && !user) {
-      return res.json({ message: 'If the email is valid, a new code has been sent.' });
+      return res.json({ message: 'If the email is valid, a new link has been sent.' });
     }
 
-    await sendVerificationCode(emailValidation.normalised, purpose, req.ip);
-    return res.json({ message: 'If the email is valid, a new code has been sent.' });
+    if (purpose === 'verify_email') {
+      await sendVerificationLink(emailValidation.normalised, req.ip);
+    } else {
+      await sendPasswordResetLink(emailValidation.normalised, req.ip);
+    }
+    return res.json({ message: 'If the email is valid, a new link has been sent.' });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
-      console.error('Resend code error:', err);
+      console.error('Resend link error:', err);
     }
-    return res.status(500).json({ error: 'Unable to resend code right now. Please try again.' });
+    return res.status(500).json({ error: 'Unable to resend link right now. Please try again.' });
   }
 });
 
@@ -510,16 +468,16 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 
     const emailValidation = await validateEmailAddress(email);
     if (!emailValidation.valid) {
-      return res.json({ message: 'If the email is valid, a reset code has been sent.' });
+      return res.json({ message: 'If the email is valid, a reset link has been sent.' });
     }
 
     const user = await User.findOne({ email: emailValidation.normalised });
     if (!user) {
-      return res.json({ message: 'If the email is valid, a reset code has been sent.' });
+      return res.json({ message: 'If the email is valid, a reset link has been sent.' });
     }
 
-    await sendVerificationCode(emailValidation.normalised, 'reset_password', req.ip);
-    return res.json({ message: 'If the email is valid, a reset code has been sent.' });
+    await sendPasswordResetLink(emailValidation.normalised, req.ip);
+    return res.json({ message: 'If the email is valid, a reset link has been sent.' });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
       console.error('Forgot password error:', err);
@@ -532,10 +490,10 @@ router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
 router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
   try {
     assertSecretsConfigured();
-    const { email, code, password } = req.body || {};
+    const { email, token, password } = req.body || {};
 
-    if (!email || !code || !password) {
-      return res.status(400).json({ error: 'Email, code, and new password are required.' });
+    if (!email || !token || !password) {
+      return res.status(400).json({ error: 'Email, token, and new password are required.' });
     }
 
     const emailValidation = await validateEmailAddress(email);
@@ -543,9 +501,35 @@ router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
       return res.status(400).json({ error: emailValidation.reason });
     }
 
-    const user = await User.findOne({ email: emailValidation.normalised });
+    const normalised = normaliseEmailForRateLimit(email);
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    const codeDoc = await EmailCode.findOne({
+      email: normalised,
+      purpose: 'reset_password',
+      usedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 }).select('+codeHash');
+
+    if (!codeDoc) {
+      return res.status(400).json({ error: 'Invalid or expired link.' });
+    }
+
+    if (codeDoc.attempts >= 5) {
+      await EmailCode.updateOne({ _id: codeDoc._id }, { usedAt: new Date() });
+      return res.status(400).json({ error: 'Too many attempts. Please request a new link.' });
+    }
+
+    const isValid = crypto.timingSafeEqual(Buffer.from(codeDoc.codeHash), Buffer.from(tokenHash));
+    if (!isValid) {
+      codeDoc.attempts += 1;
+      await codeDoc.save();
+      return res.status(400).json({ error: 'Invalid or expired link.' });
+    }
+
+    const user = await User.findOne({ email: normalised });
     if (!user) {
-      return res.status(400).json({ error: 'Invalid or expired code.' });
+      return res.status(400).json({ error: 'Invalid or expired link.' });
     }
 
     const passwordError = validatePasswordStrength(password, user.email, user.name);
@@ -553,10 +537,8 @@ router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
       return res.status(400).json({ error: passwordError });
     }
 
-    const result = await consumeCode(emailValidation.normalised, 'reset_password', code);
-    if (!result.valid) {
-      return res.status(400).json({ error: result.reason });
-    }
+    codeDoc.usedAt = new Date();
+    await codeDoc.save();
 
     user.passwordHash = await hashPassword(password);
     await user.save();

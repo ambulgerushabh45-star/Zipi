@@ -44,6 +44,8 @@ export default function SignUp({ onSwitchToSignIn, onSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  const [showVerifyScreen, setShowVerifyScreen] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
 
   useEffect(() => {
     const t = window.setTimeout(() => nameInputRef.current?.focus(), 60);
@@ -93,10 +95,17 @@ export default function SignUp({ onSwitchToSignIn, onSuccess }) {
     setIsSubmitting(false);
 
     if (result.success) {
-      onSuccess?.(trimmedEmail);
+      setRegisteredEmail(trimmedEmail);
+      setShowVerifyScreen(true);
     } else {
       setErrors((prev) => ({ ...prev, form: result.message }));
     }
+  };
+
+  const handleVerifyScreenClose = () => {
+    setShowVerifyScreen(false);
+    setRegisteredEmail('');
+    onSuccess?.(registeredEmail);
   };
 
   const bannerMessage = errors.form || authError;
@@ -112,6 +121,44 @@ export default function SignUp({ onSwitchToSignIn, onSuccess }) {
       : formData.password.length >= 8
         ? 'medium'
         : 'weak';
+
+  if (showVerifyScreen) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -12 }}
+        className="space-y-4"
+      >
+        <div className="text-center space-y-2">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#00C8E8]/50 bg-[#101B2B] text-[#00C8E8] shadow-[0_0_30px_rgba(0,200,232,0.3)]">
+            <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+          <h2 className="font-display text-xl font-bold text-[#F5F8FC]">Check Your Inbox</h2>
+          <p className="text-xs text-[#AAB7C6] max-w-xs mx-auto leading-relaxed">
+            A verification link has been sent to <strong className="text-white break-all">{registeredEmail}</strong>.
+            Please click the link to verify your email address.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleVerifyScreenClose}
+          className="w-full min-h-[44px] rounded-full bg-[#00C8E8] py-3 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] shadow-[0_0_20px_rgba(0,200,232,0.45)] hover:brightness-110 transition"
+        >
+          Continue to Sign In
+        </button>
+
+        <button
+          type="button"
+          onClick={onSwitchToSignIn}
+          className="w-full min-h-[44px] rounded-full border border-white/15 bg-white/5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#AAB7C6] hover:bg-white/10 hover:text-white transition"
+        >
+          Back to Sign In
+        </button>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.form

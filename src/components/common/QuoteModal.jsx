@@ -4,8 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Send, X, CheckCircle2, Building2, User, Mail, Phone, AlertCircle, Loader2 } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useAuth } from '@/context/AuthContext';
-import { submitEnquiryResendCode, submitInquiry } from '@/lib/api';
-import VerifyCode from '@/components/auth/VerifyCode';
+import { submitInquiry } from '@/lib/api';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -17,7 +16,6 @@ export default function QuoteModal({ product, open, onClose }) {
   useFocusTrap(Boolean(open && product), modalRef, onClose);
 
   const [submitted, setSubmitted] = useState(false);
-  const [verifying, setVerifying] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quoteId, setQuoteId] = useState('');
   const [formError, setFormError] = useState('');
@@ -105,7 +103,6 @@ export default function QuoteModal({ product, open, onClose }) {
       });
 
       setQuoteId(res?.ref || `ZP-${Math.floor(100000 + Math.random() * 900000)}`);
-      setVerifying(false);
       setSubmitted(true);
     } catch (err) {
       setFormError(err?.message || 'Unable to submit quotation request right now.');
@@ -132,25 +129,11 @@ export default function QuoteModal({ product, open, onClose }) {
     }
 
     setFormError('');
-    if (isVerifiedUser) {
-      await finalizeSubmit();
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await submitEnquiryResendCode({ email: formData.email.trim() });
-      setVerifying(true);
-    } catch (sendErr) {
-      setFormError(sendErr?.message || 'Unable to send verification code. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    await finalizeSubmit();
   };
 
   const handleReset = () => {
     setSubmitted(false);
-    setVerifying(false);
     setFormError('');
     onClose();
   };
@@ -232,16 +215,6 @@ export default function QuoteModal({ product, open, onClose }) {
                   </button>
                 </div>
               </motion.div>
-            ) : verifying ? (
-              <div className="py-4">
-                <VerifyCode
-                  email={formData.email.trim()}
-                  purpose="enquiry"
-                  backLabel="Edit Quote Details"
-                  onSuccess={finalizeSubmit}
-                  onBack={() => setVerifying(false)}
-                />
-              </div>
             ) : (
               <div>
                 <div className="flex items-center gap-2 mb-3 pr-10">

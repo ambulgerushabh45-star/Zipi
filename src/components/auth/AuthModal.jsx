@@ -5,16 +5,12 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useAuth } from '@/context/AuthContext';
 import SignIn from './SignIn';
 import SignUp from './SignUp';
-import VerifyCode from './VerifyCode';
 import ForgotPassword from './ForgotPassword';
-import ResetPassword from './ResetPassword';
 
 export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
   const modalRef = useRef(null);
   const { user, role, logout, changePassword } = useAuth();
   const [screen, setScreen] = useState(initialScreen);
-  const [verifyEmail, setVerifyEmail] = useState('');
-  const [resetEmail, setResetEmail] = useState('');
   const [signInNotice, setSignInNotice] = useState('');
 
   // Change password state for signed-in Account view
@@ -62,9 +58,7 @@ export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
         ? 'Verify Email'
         : screen === 'forgot'
           ? 'Forgot Password'
-          : screen === 'reset'
-            ? 'Reset Password'
-            : 'Operator Sign In';
+          : 'Operator Sign In';
 
   return (
     <AnimatePresence>
@@ -217,10 +211,6 @@ export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
                       setSignInNotice('');
                       setScreen('forgot');
                     }}
-                    onNeedsVerification={(targetEmail) => {
-                      setVerifyEmail(targetEmail);
-                      setScreen('verify');
-                    }}
                     onSuccess={handleClose}
                   />
                 )}
@@ -228,41 +218,15 @@ export default function AuthModal({ open, onClose, initialScreen = 'signin' }) {
                   <SignUp
                     key="signup"
                     onSwitchToSignIn={() => setScreen('signin')}
-                    onSuccess={(registeredEmail) => {
-                      setVerifyEmail(registeredEmail);
-                      setScreen('verify');
-                    }}
-                  />
-                )}
-                {screen === 'verify' && (
-                  <VerifyCode
-                    key="verify"
-                    email={verifyEmail}
-                    purpose="verify_email"
-                    onSuccess={() => {
-                      setSignInNotice('Email verified. Please sign in to continue.');
-                      setScreen('signin');
-                    }}
-                    onBack={() => setScreen('signin')}
+                    onSuccess={handleClose}
                   />
                 )}
                 {screen === 'forgot' && (
                   <ForgotPassword
                     key="forgot"
                     onBack={() => setScreen('signin')}
-                    onSuccess={(targetEmail) => {
-                      setResetEmail(targetEmail);
-                      setScreen('reset');
-                    }}
-                  />
-                )}
-                {screen === 'reset' && (
-                  <ResetPassword
-                    key="reset"
-                    email={resetEmail}
-                    onBack={() => setScreen('signin')}
                     onSuccess={() => {
-                      setSignInNotice('Password reset complete. Sign in with your new password.');
+                      setSignInNotice('If the email is valid, a reset link has been sent.');
                       setScreen('signin');
                     }}
                   />

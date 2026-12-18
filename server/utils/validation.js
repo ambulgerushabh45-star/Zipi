@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { INQUIRY_TYPES, INTEREST_CATEGORIES, SECTORS, INQUIRY_STATUSES } from '../models/Inquiry.js';
 import { ORDER_STATUSES } from '../models/Order.js';
+import { validateEmailAddress } from './emailTrust.js';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const ALLOWED_TIMELINES = [
@@ -75,8 +75,9 @@ export function validateInquiryPayload(body) {
   }
 
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
-  if (!EMAIL_REGEX.test(email) || email.length > 160) {
-    errors.email = 'Please enter a valid email address.';
+  const emailValidation = validateEmailAddress(email);
+  if (!emailValidation.valid) {
+    errors.email = emailValidation.reason;
   }
 
   const phone = typeof payload.phone === 'string' ? payload.phone.trim() : '';
@@ -227,8 +228,9 @@ export function validateOrderPayload(body) {
   }
 
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
-  if (!EMAIL_REGEX.test(email) || email.length > 160) {
-    errors.email = 'Please enter a valid email address.';
+  const emailValidation = validateEmailAddress(email);
+  if (!emailValidation.valid) {
+    errors.email = emailValidation.reason;
   }
 
   const phone = typeof payload.phone === 'string' ? payload.phone.trim() : '';

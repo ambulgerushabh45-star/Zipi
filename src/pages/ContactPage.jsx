@@ -15,14 +15,13 @@ import {
 } from 'lucide-react';
 import Footer from '@/components/layout/Footer';
 import { PRODUCTS, getProduct } from '@/data/products';
-import { submitEnquiryResendCode, submitInquiry } from '@/lib/api';
+import { submitInquiry } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ContactSuccess from '@/components/contact/ContactSuccess';
 import FloatingField from '@/components/contact/FloatingField';
 import QuantityStepper from '@/components/contact/QuantityStepper';
 import RadarPanel from '@/components/contact/RadarPanel';
-import VerifyCode from '@/components/auth/VerifyCode';
 import {
   INTEREST_CATEGORIES,
   REQUEST_TYPES,
@@ -88,7 +87,6 @@ export default function ContactPage() {
   const [stepErrors, setStepErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showEnquiryVerify, setShowEnquiryVerify] = useState(false);
   const [submittedRef, setSubmittedRef] = useState('');
   const submissionLockRef = useRef(false);
 
@@ -274,7 +272,6 @@ export default function ContactPage() {
       }
       setFormData(nextForm);
       setShowProductPicker(false);
-      setShowEnquiryVerify(false);
       setStep(1);
       setTouched({});
       setStepErrors({});
@@ -283,7 +280,6 @@ export default function ContactPage() {
       }
       setSubmittedRef(data.ref);
     } catch (err) {
-      setShowEnquiryVerify(false);
       setSubmitError(err?.message || 'Submission failed. Please verify your inputs and try again.');
       if (err?.fields) {
         setStepErrors(err.fields);
@@ -323,29 +319,11 @@ export default function ContactPage() {
       return;
     }
 
-    // Signed-in verified users or honeypot submissions proceed straight to submit
-    if (isVerifiedUser || (formData.website && formData.website.trim().length > 0)) {
-      await executeInquirySubmit();
-      return;
-    }
-
-    // Unauthenticated users must pass 6-digit email verification (purpose: 'enquiry')
-    submissionLockRef.current = true;
-    setIsSubmitting(true);
-    try {
-      await submitEnquiryResendCode({ email: formData.email.trim() });
-      setShowEnquiryVerify(true);
-    } catch (err) {
-      setSubmitError(err?.message || 'Unable to send verification code. Please try again.');
-    } finally {
-      submissionLockRef.current = false;
-      setIsSubmitting(false);
-    }
+    await executeInquirySubmit();
   };
 
   const handleReset = () => {
     setSubmittedRef('');
-    setShowEnquiryVerify(false);
     setSubmitError('');
     setStepErrors({});
     setTouched({});
@@ -480,16 +458,6 @@ export default function ContactPage() {
             >
               {submittedRef ? (
                 <ContactSuccess referenceId={submittedRef} onReset={handleReset} />
-              ) : showEnquiryVerify ? (
-                <div className="py-4">
-                  <VerifyCode
-                    email={formData.email.trim()}
-                    purpose="enquiry"
-                    backLabel="Back to Enquiry Summary"
-                    onSuccess={executeInquirySubmit}
-                    onBack={() => setShowEnquiryVerify(false)}
-                  />
-                </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-6">
                   {/* Hidden Bot Honeypot */}

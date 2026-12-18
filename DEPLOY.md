@@ -113,3 +113,20 @@
 - In production, `x-admin-key` header is IGNORED; admin routes require JWT with `role: 'admin'`.
 - The server refuses to start if any required secret is missing or shorter than 32 bytes (64 hex chars).
 - Audit logs are minimal: event type, user ID, timestamp, IP hash (SHA-256 truncated). No passwords, codes, or tokens logged.
+
+## Local Development Database
+
+For local development without a hosted MongoDB, an embedded database is provided:
+
+```bash
+# Terminal 1: Start embedded MongoDB (persistent data in server/.dev-data)
+cd server && npm run dev:db
+
+# Terminal 2: Start backend (connects to mongodb://127.0.0.1:27017/zipi_dev)
+cd server && npm run dev
+```
+
+- **dev:db** is for local development ONLY.
+- Production uses a hosted MongoDB (Atlas) via `MONGODB_URI` set in the hosting dashboard.
+- Data persists in `server/.dev-data/` (git-ignored) using wiredTiger storage engine.
+- First run downloads MongoDB binaries (~100 MB) — requires internet.

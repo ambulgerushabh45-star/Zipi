@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import Inquiry from '../models/Inquiry.js';
 import Order from '../models/Order.js';
@@ -160,6 +161,156 @@ export async function verifySmtp() {
     console.error(`[mail] SMTP verification failed (${errCode}).`);
     return false;
   }
+}
+
+/**
+ * Builds the verification/reset link URL from CLIENT_ORIGIN.
+ */
+function buildAuthLink(path, email, token) {
+  const origin = process.env.CLIENT_ORIGIN?.trim() || 'http://localhost:5173';
+  const params = new URLSearchParams({ email, token });
+  return `${origin}${path}?${params.toString()}`;
+}
+
+/**
+ * Sends a generic link email (verification or password reset).
+ * When SMTP is off and NODE_ENV !== 'production', prints link to console.
+ */
+async function sendAuthLinkEmail({ email, subject, textBody, htmlBody, purpose, devLogPrefix }) {
+  const transporter = getTransporter();
+  const mailDisabled = String(process.env.MAIL_DISABLED || 'false').toLowerCase() === 'true';
+
+  if (!transporter || mailDisabled) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[DEV] ${devLogPrefix} for ${email}: ${textBody.match(/https?:\/\/[^\s]+/)?.[0] || '(link)'}`);
+    }
+    return { sent: false, reason: 'smtp_unconfigured_or_disabled' };
+  }
+
+  const fromAddress = process.env.SMTP_USER?.trim() || 'noreply@zipi.aero';
+
+  try {
+    const info = await transporter.sendMail({
+      from: `"ZIPI Drones & Controls" <${fromAddress}>`,
+      to: email,
+      subject,
+      text: textBody,
+      html: htmlBody,
+    });
+
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    return { sent: true, messageId: info.messageId, previewUrl: previewUrl || null };
+  } catch (err) {
+    const errCode = err?.code || 'ERROR';
+    console.error(`[mail] ${devLogPrefix} failed for ${email} (${errCode}).`);
+    return { sent: false, error: `${purpose}_email_failed`, code: errCode };
+  }
+}
+
+/**
+ * Sends email verification link.
+ */
+export async function sendVerificationLink(email, ip) {
+  // Generate 32-byte random token, store SHA-256 hash in EmailCode (handled by route)
+  const token = crypto.randomBytes(32).toString('hex');
+  const verifyUrl = buildAuthLink('/verify-email', email, token);
+
+  const textBody = [
+    'ZIPI DRONES & CONTROLS // MISSION CONTROL DESK',
+    'Verify Your Email Address',
+    '',
+    `Please click the link below to verify your email address:`,
+    verifyUrl,
+    '',
+    'This link expires in 24 hours and can only be used once.',
+    'If you did not create an account, please ignore this email.',
+  ].join('\n');
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background:#050b14; color:#f1f5f9; padding:28px; border-radius:12px; max-width:640px; margin:0 auto;">
+      <img src="${escapeHtml(getLogoUrl())}" alt="ZIPI INNOVATION" style="display:block;width:220px;height:auto;margin-bottom:18px;" />
+      <p style="color:#22d3ee; font-size:11px; letter-spacing:2px; text-transform:uppercase; margin:0 0 8px; font-family:monospace;">
+        ZIPI DRONES &amp; CONTROLS // EMAIL VERIFICATION
+      </p>
+      <h2 style="margin:0 0 16px; font-size:22px; color:#f1f5f9;">Verify Your Email Address</h2>
+      <p style="margin:0 0 16px; color:#cbd5e1; line-height:1.6;">
+        Thank you for registering with ZIPI Drones &amp; Controls. Please click the button below to verify your email address.
+      </p>
+      <p style="margin:24px 0; text-align:center;">
+        <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;background:linear-gradient(90deg,#00c8e8,#0ea5e9);color:#050b14;font-weight:bold;padding:14px 28px;border-radius:8px;text-decoration:none;font-size:14px;">
+          Verify Email Address
+        </a>
+      </p>
+      <p style="margin:0 0 8px; color:#94a3b8; font-size:13px;">
+        Or copy this link: <br/><a href="${escapeHtml(verifyUrl)}" style="color:#22d3ee;word-break:break-all;">${escapeHtml(verifyUrl)}</a>
+      </p>
+      <p style="margin:16px 0 0; color:#94a3b8; font-size:12px;">
+        This link expires in 24 hours and can only be used once. If you did not create an account, please ignore this email.
+      </p>
+    </div>
+  `;
+
+  return sendAuthLinkEmail({
+    email,
+    subject: 'Verify your ZIPI Drones & Controls account',
+    textBody,
+    htmlBody,
+    purpose: 'verify_email',
+    devLogPrefix: 'Verification link',
+  });
+}
+
+/**
+ * Sends password reset link.
+ */
+export async function sendPasswordResetLink(email, ip) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const resetUrl = buildAuthLink('/reset-password', email, token);
+
+  const textBody = [
+    'ZIPI DRONES & CONTROLS // MISSION CONTROL DESK',
+    'Password Reset Request',
+    '',
+    `You requested a password reset for your ZIPI Drones & Controls account.`,
+    `Please click the link below to set a new password:`,
+    resetUrl,
+    '',
+    'This link expires in 30 minutes and can only be used once.',
+    'If you did not request a password reset, please ignore this email.',
+  ].join('\n');
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background:#050b14; color:#f1f5f9; padding:28px; border-radius:12px; max-width:640px; margin:0 auto;">
+      <img src="${escapeHtml(getLogoUrl())}" alt="ZIPI INNOVATION" style="display:block;width:220px;height:auto;margin-bottom:18px;" />
+      <p style="color:#22d3ee; font-size:11px; letter-spacing:2px; text-transform:uppercase; margin:0 0 8px; font-family:monospace;">
+        ZIPI DRONES &amp; CONTROLS // PASSWORD RESET
+      </p>
+      <h2 style="margin:0 0 16px; font-size:22px; color:#f1f5f9;">Reset Your Password</h2>
+      <p style="margin:0 0 16px; color:#cbd5e1; line-height:1.6;">
+        You requested a password reset. Please click the button below to set a new password.
+      </p>
+      <p style="margin:24px 0; text-align:center;">
+        <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:linear-gradient(90deg,#00c8e8,#0ea5e9);color:#050b14;font-weight:bold;padding:14px 28px;border-radius:8px;text-decoration:none;font-size:14px;">
+          Reset Password
+        </a>
+      </p>
+      <p style="margin:0 0 8px; color:#94a3b8; font-size:13px;">
+        Or copy this link: <br/><a href="${escapeHtml(resetUrl)}" style="color:#22d3ee;word-break:break-all;">${escapeHtml(resetUrl)}</a>
+      </p>
+      <p style="margin:16px 0 0; color:#94a3b8; font-size:12px;">
+        This link expires in 30 minutes and can only be used once. If you did not request a password reset, please ignore this email.
+      </p>
+    </div>
+  `;
+
+  return sendAuthLinkEmail({
+    email,
+    subject: 'Reset your ZIPI Drones & Controls password',
+    textBody,
+    htmlBody,
+    purpose: 'reset_password',
+    devLogPrefix: 'Password reset link',
+  });
 }
 
 /**

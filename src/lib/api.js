@@ -5,10 +5,10 @@ const NO_REFRESH_PATHS = new Set([
   '/auth/refresh',
   '/auth/login',
   '/auth/register',
-  '/auth/verify-email',
+  '/auth/verify-link',
+  '/auth/resend-link',
   '/auth/forgot-password',
   '/auth/reset-password',
-  '/auth/resend-code',
   '/auth/logout',
 ]);
 
@@ -313,16 +313,16 @@ export function updateAdminOrder(adminKey, ref, body) {
   });
 }
 
-export function submitEnquiryVerification(payload) {
-  return requestWithCsrf('/auth/verify-email', {
+export function submitAuthVerifyLink(payload) {
+  return requestWithCsrf('/auth/verify-link', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function submitEnquiryResendCode(payload) {
-  return requestWithCsrf('/auth/resend-code', {
+export function submitAuthResendLink(payload) {
+  return requestWithCsrf('/auth/resend-link', {
     method: 'POST',
-    body: JSON.stringify({ ...payload, purpose: 'enquiry' }),
+    body: JSON.stringify(payload),
   });
 }
