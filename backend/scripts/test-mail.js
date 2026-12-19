@@ -1,101 +1,83 @@
+#!/usr/bin/env node
+/**
+ * ZIPI Drones & Controls - SMTP Test Script
+ * Sends ONE plain test email to SUPERVISOR_EMAIL from env.
+ * Refuses to run in production.
+ * Prints only "MAIL OK" or "MAIL FAILED: <error.name> <error.code> <redacted message>"
+ */
+
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-async function runTestMail() {
-  const host = process.env.SMTP_HOST?.trim();
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
-  const supervisor = process.env.SUPERVISOR_EMAIL?.trim();
+// Refuse to run in production
+if (process.env.NODE_ENV === 'production') {
+  console.error('MAIL FAILED: Script disabled in production');
+  process.exit(1);
+}
 
-  console.log('--- ZIPI Drones & Controls SMTP Configuration Test ---');
-  console.log(`Target SMTP Host : ${host || '(not set)'}`);
-  console.log(`Target SMTP Port : ${port}`);
-  console.log(`SMTP User        : ${user || '(not set)'}`);
-  console.log(`Supervisor Email : ${supervisor || '(not set)'}`);
+const supervisorEmail = process.env.SUPERVISOR_EMAIL?.trim();
+if (!supervisorEmail) {
+  console.error('MAIL FAILED: SUPERVISOR_EMAIL not set in .env');
+  process.exit(1);
+}
 
-  if (!host || !user || !pass || !supervisor) {
-    console.error('\n[error] Incomplete SMTP configuration in backend/.env.');
-    console.error('Please configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SUPERVISOR_EMAIL.');
-    process.exit(1);
-  }
+const SMTP_HOST = process.env.SMTP_HOST?.trim();
+const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
+const SMTP_USER = process.env.SMTP_USER?.trim();
+const SMTP_PASS = process.env.SMTP_PASS?.trim();
 
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
+if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+  console.error('MAIL FAILED: SMTP credentials not configured (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS)');
+  process.exit(1);
+}
 
-  console.log('\nVerifying SMTP connection credentials...');
+import nodemailer from 'nodemailer';
+
+const isImplicitTLS = SMTP_PORT === 465;
+
+const transporter = nodemailer.createTransport({
+  host: SMTP_HOST,
+  port: SMTP_PORT,
+  secure: isImplicitTLS,
+  requireTLS: !isImplicitTLS,
+  auth: { user: SMTP_USER, pass: SMTP_PASS },
+  pool: true,
+  maxConnections: 1,
+  maxMessages: 1,
+});
+
+async function run() {
   try {
     await transporter.verify();
-    console.log('[success] SMTP connection and authentication verified successfully.');
-  } catch (err) {
-    console.error('\n[error] SMTP verification failed:');
-    console.error(`Code   : ${err?.code || 'UNKNOWN'}`);
-    console.error(`Message: ${err?.message || err}`);
-    process.exit(1);
-  }
-
-  console.log(`\nDispatching test email to ${supervisor}...`);
-  try {
-    const timestamp = new Date().toISOString();
+    
+    const fromAddress = SMTP_USER;
     const info = await transporter.sendMail({
-      from: `"ZIPI Drones & Controls" <${user}>`,
-      to: supervisor,
-      subject: `[ZIPI Test] SMTP Configuration Test - ${timestamp}`,
-      text: [
-        `ZIPI DRONES & CONTROLS // SMTP VERIFICATION TEST`,
-        `This is an automated test verifying the Nodemailer SMTP connection on localhost.`,
-        ``,
-        `Timestamp   : ${timestamp}`,
-        `SMTP Host   : ${host}`,
-        `SMTP Port   : ${port}`,
-        `User        : ${user}`,
-        `Supervisor  : ${supervisor}`,
-        ``,
-        `If you received this message, supervisor notifications for enquiries and checkout orders are properly configured.`,
-      ].join('\n'),
+      from: `"ZIPI Drones & Controls Test" <${fromAddress}>`,
+      to: supervisorEmail,
+      subject: 'ZIPI Test Email',
+      text: 'This is a test email from ZIPI Drones & Controls backend.\nIf you received this, SMTP is configured correctly.',
       html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background:#050b14; color:#f1f5f9; padding:28px; border-radius:12px; max-width:600px; margin:0 auto;">
-          <p style="color:#22d3ee; font-size:11px; letter-spacing:2px; text-transform:uppercase; margin:0 0 8px; font-family:monospace;">
-            ZIPI DRONES &amp; CONTROLS // SMTP VERIFICATION TEST
-          </p>
-          <h2 style="margin:0 0 12px; font-size:20px; color:#f1f5f9;">SMTP Test Dispatch Succeeded</h2>
-          <p style="margin:0 0 16px; color:#cbd5e1; font-size:14px; line-height:1.6;">
-            This email confirms that your Gmail or custom SMTP transporter is authenticated and ready to receive sales enquiries and customer orders.
-          </p>
-          <table style="width:100%; border-collapse:collapse; font-size:13px; color:#cbd5e1; background:#0b1a2c; border:1px solid #1e293b; border-radius:8px; padding:12px;">
-            <tbody>
-              <tr><td style="padding:6px 12px; color:#94a3b8;">Timestamp</td><td style="padding:6px 12px; font-family:monospace; color:#22d3ee;">${timestamp}</td></tr>
-              <tr><td style="padding:6px 12px; color:#94a3b8;">Host</td><td style="padding:6px 12px;">${host}:${port}</td></tr>
-              <tr><td style="padding:6px 12px; color:#94a3b8;">Authenticated As</td><td style="padding:6px 12px;">${user}</td></tr>
-              <tr><td style="padding:6px 12px; color:#94a3b8;">Supervisor Recipient</td><td style="padding:6px 12px;">${supervisor}</td></tr>
-            </tbody>
-          </table>
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#050b14; color:#f1f5f9; padding:24px; border-radius:8px; max-width:600px; margin:0 auto;">
+          <h2 style="color:#22d3ee;">ZIPI Test Email</h2>
+          <p>This is a test email from ZIPI Drones &amp; Controls backend.</p>
+          <p>If you received this, SMTP is configured correctly.</p>
+          <p style="color:#94a3b8; font-size:12px;">Sent at: ${new Date().toISOString()}</p>
         </div>
       `,
     });
 
-    console.log(`[success] Test email delivered. Message ID: ${info.messageId}`);
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) {
-      console.log(`[preview] Preview URL: ${previewUrl}`);
-    }
-    process.exit(0);
+    console.log('MAIL OK');
   } catch (err) {
-    console.error('\n[error] Failed to send test email:');
-    console.error(`Code   : ${err?.code || 'UNKNOWN'}`);
-    console.error(`Message: ${err?.message || err}`);
+    const redacted = String(err?.message || err)
+      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[redacted]')
+      .replace(/https?:\/\/[^\s]+/g, '[redacted]');
+    console.error(`MAIL FAILED: ${err?.name || 'Error'} ${err?.code || 'NOCODE'} ${redacted.slice(0, 200)}`);
     process.exit(1);
   }
 }
 
-runTestMail();
-
+run();

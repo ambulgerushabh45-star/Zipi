@@ -55,6 +55,13 @@ export function isValidAdminKey(providedKey, expectedKey) {
   return crypto.timingSafeEqual(providedDigest, expectedDigest);
 }
 
+// Disposable email domains (subset for blocking)
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
+  'throwawaymail.com', 'fakeinbox.com', 'trashmail.com', 'yopmail.com',
+  'maildrop.cc', 'getnada.com', 'temp-mail.org', 'mintemail.com',
+]);
+
 /**
  * Validates and normalizes incoming POST /api/inquiries payload.
  */
@@ -78,6 +85,12 @@ export async function validateInquiryPayload(body) {
   const emailValidation = await validateEmailAddress(email);
   if (!emailValidation.valid) {
     errors.email = emailValidation.reason;
+  } else {
+    // Check for disposable email domains
+    const domain = emailValidation.normalised.split('@')[1]?.toLowerCase();
+    if (domain && DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+      errors.email = 'Please use a valid, permanent email address.';
+    }
   }
 
   const phone = typeof payload.phone === 'string' ? payload.phone.trim() : '';

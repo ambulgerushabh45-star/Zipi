@@ -55,9 +55,9 @@ function requireAdminAuth(req, res, next) {
 // POST /api/inquiries — Public submission endpoint
 router.post('/inquiries', publicInquiryLimiter, requireDbConnected, async (req, res) => {
   try {
-    // Honeypot check: silently return fake success without persisting or emailing
+    // Honeypot check: reject with 400 (no mail sent, no persistence)
     if (typeof req.body?.website === 'string' && req.body.website.trim().length > 0) {
-      return res.status(201).json({ ref: generateRef() });
+      return res.status(400).json({ error: 'Invalid request.' });
     }
 
     const validation = await validateInquiryPayload(req.body);

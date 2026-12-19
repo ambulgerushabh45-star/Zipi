@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import Inquiry from '../models/Inquiry.js';
 import Order from '../models/Order.js';
+import EmailCode from '../models/EmailCode.js';
+import { normaliseEmail, normaliseEmailForRateLimit } from '../utils/emailTrust.js';
 
 const HTML_ESCAPE_MAP = {
   '&': '&amp;',
@@ -108,11 +110,22 @@ export function getTransporter() {
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
 
+  // For port 587: use STARTTLS (secure: false, requireTLS: true)
+  // For port 465: use implicit TLS (secure: true)
+  const isImplicitTLS = port === 465;
+
   cachedTransporter = nodemailer.createTransport({
     host,
     port,
-    secure: port === 465,
+    secure: isImplicitTLS,
+    requireTLS: !isImplicitTLS, // Force STARTTLS for port 587
     auth: user && pass ? { user, pass } : undefined,
+    // Connection pooling for better performance
+    pool: true,
+    maxConnections: 5,
+    maxMessages: 100,
+    rateDelta: 1000,
+    rateLimit: 5,
   });
 
   return cachedTransporter;
@@ -222,24 +235,47 @@ async function sendAuthLinkEmail({ email, subject, textBody, htmlBody, purpose, 
 /**
  * Sends email verification link.
  * Generates a 32-byte random token, stores SHA-256 hash in EmailCode, and emails the link.
+ * Returns { sent: boolean, cooldown: number|null, reason?: string }
  */
 export async function sendVerificationLink(email, ip) {
+  // Use rate-limited email for cooldown checks (prevents +alias bypass)
+  const rateLimitedEmail = normaliseEmailForRateLimit(email);
+  // Use full normalized email for storage and link (preserves +alias)
+  const storageEmail = normaliseEmail(email);
+  const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+
+  // Check for cooldown on the most recent unused code (rate-limited email)
+  const recentCode = await EmailCode.findOne({
+    email: rateLimitedEmail,
+    purpose: 'verify_email',
+    usedAt: null,
+  }).sort({ createdAt: -1 });
+
+  const now = new Date();
+  if (recentCode && recentCode.createdAt) {
+    const elapsed = now - recentCode.createdAt;
+    if (elapsed < RESEND_COOLDOWN_MS) {
+      // Cooldown active - don't send new email
+      return { sent: false, cooldown: Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000), reason: 'cooldown' };
+    }
+  }
+
   // Generate 32-byte random token
   const token = crypto.randomBytes(32).toString('hex');
   // Hash token with SHA-256 for storage (not HMAC - token is random, not a code)
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const verifyUrl = buildAuthLink('/verify-email', email, token);
 
-  // Invalidate any existing unused verification codes for this email
+  // Invalidate any existing unused verification codes for this email (rate-limited)
   await EmailCode.updateMany(
-    { email: normaliseEmailForRateLimit(email), purpose: 'verify_email', usedAt: null },
+    { email: rateLimitedEmail, purpose: 'verify_email', usedAt: null },
     { usedAt: new Date() }
   );
 
-  // Store the token hash in EmailCode with 24-hour expiry
+  // Store the token hash in EmailCode with 24-hour expiry (using storage email)
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   await EmailCode.create({
-    email: normaliseEmailForRateLimit(email),
+    email: storageEmail,
     purpose: 'verify_email',
     codeHash: tokenHash,
     expiresAt,
@@ -281,7 +317,7 @@ export async function sendVerificationLink(email, ip) {
     </div>
   `;
 
-  return sendAuthLinkEmail({
+  const mailResult = await sendAuthLinkEmail({
     email,
     subject: 'Verify your ZIPI Drones & Controls account',
     textBody,
@@ -289,27 +325,50 @@ export async function sendVerificationLink(email, ip) {
     purpose: 'verify_email',
     devLogPrefix: 'Verification link',
   });
+  return { sent: mailResult.sent, cooldown: null, reason: mailResult.reason };
 }
 
 /**
  * Sends password reset link.
  * Generates a 32-byte random token, stores SHA-256 hash in EmailCode, and emails the link.
+ * Returns { sent: boolean, cooldown: number|null, reason?: string }
  */
 export async function sendPasswordResetLink(email, ip) {
+  // Use rate-limited email for cooldown checks (prevents +alias bypass)
+  const rateLimitedEmail = normaliseEmailForRateLimit(email);
+  // Use full normalized email for storage and link (preserves +alias)
+  const storageEmail = normaliseEmail(email);
+  const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+
+  // Check for cooldown on the most recent unused code (rate-limited email)
+  const recentCode = await EmailCode.findOne({
+    email: rateLimitedEmail,
+    purpose: 'reset_password',
+    usedAt: null,
+  }).sort({ createdAt: -1 });
+
+  const now = new Date();
+  if (recentCode && recentCode.createdAt) {
+    const elapsed = now - recentCode.createdAt;
+    if (elapsed < RESEND_COOLDOWN_MS) {
+      return { sent: false, cooldown: Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000), reason: 'cooldown' };
+    }
+  }
+
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const resetUrl = buildAuthLink('/reset-password', email, token);
 
-  // Invalidate any existing unused reset codes for this email
+  // Invalidate any existing unused reset codes for this email (rate-limited)
   await EmailCode.updateMany(
-    { email: normaliseEmailForRateLimit(email), purpose: 'reset_password', usedAt: null },
+    { email: rateLimitedEmail, purpose: 'reset_password', usedAt: null },
     { usedAt: new Date() }
   );
 
-  // Store the token hash in EmailCode with 30-minute expiry
+  // Store the token hash in EmailCode with 30-minute expiry (using storage email)
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   await EmailCode.create({
-    email: normaliseEmailForRateLimit(email),
+    email: storageEmail,
     purpose: 'reset_password',
     codeHash: tokenHash,
     expiresAt,
@@ -352,7 +411,7 @@ export async function sendPasswordResetLink(email, ip) {
     </div>
   `;
 
-  return sendAuthLinkEmail({
+  const mailResult = await sendAuthLinkEmail({
     email,
     subject: 'Reset your ZIPI Drones & Controls password',
     textBody,
@@ -360,6 +419,7 @@ export async function sendPasswordResetLink(email, ip) {
     purpose: 'reset_password',
     devLogPrefix: 'Password reset link',
   });
+  return { sent: mailResult.sent, cooldown: null, reason: mailResult.reason };
 }
 
 /**

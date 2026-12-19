@@ -324,13 +324,6 @@ export function updateAdminOrder(adminKey, ref, body) {
   });
 }
 
-export function submitAuthVerifyLink(payload) {
-  return requestWithCsrf('/auth/verify-link', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export function submitAuthResendLink(payload) {
   return requestWithCsrf('/auth/resend-link', {
     method: 'POST',

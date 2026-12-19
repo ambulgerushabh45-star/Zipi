@@ -46,31 +46,54 @@ function assertSecretsConfigured() {
 // ============================================================
 // RATE LIMITERS
 // ============================================================
-function createAuthLimiter(windowMs, limit, message) {
+function createAuthLimiter(windowMs, limit, message, keyGen) {
   return rateLimit({
     windowMs,
     limit,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => {
+    keyGenerator: keyGen || ((req) => {
       const ip = req.ip || 'unknown';
       const email = normaliseEmailForRateLimit(req.body?.email || '');
       return `${ip}:${email || 'no-email'}`;
-    },
+    }),
     message: { error: message },
     skip: () => process.env.NODE_ENV === 'test',
   });
 }
 
+// Strict auth limiter for login: 10 attempts per 15 min per IP (also per email via keyGenerator)
+const loginLimiter = createAuthLimiter(
+  15 * 60 * 1000,
+  10,
+  'Too many login attempts. Please wait 15 minutes.',
+  (req) => {
+    const ip = req.ip || 'unknown';
+    const email = normaliseEmailForRateLimit(req.body?.email || '');
+    return `${ip}:${email || 'no-email'}`;
+  }
+);
+
+// Standard limiters for other auth endpoints
 const registerLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many registration attempts. Please wait an hour.');
 const verifyLinkLimiter = createAuthLimiter(10 * 60 * 1000, 10, 'Too many verification attempts. Please wait 10 minutes.');
 const resendLinkLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many link resend requests. Please wait an hour.');
-const loginLimiter = createAuthLimiter(15 * 60 * 1000, 20, 'Too many login attempts. Please wait 15 minutes.');
 const refreshLimiter = createAuthLimiter(60 * 60 * 1000, 100, 'Too many token refreshes. Please wait an hour.');
 const forgotPasswordLimiter = createAuthLimiter(60 * 60 * 1000, 5, 'Too many password reset requests. Please wait an hour.');
 const resetPasswordLimiter = createAuthLimiter(10 * 60 * 1000, 10, 'Too many reset attempts. Please wait 10 minutes.');
 const changePasswordLimiter = createAuthLimiter(60 * 60 * 1000, 10, 'Too many password changes. Please wait an hour.');
 const meLimiter = createAuthLimiter(60 * 1000, 60, 'Too many requests. Please wait a moment.');
+
+// Helper to validate email/password are strings
+function validateStringFields(body, fields) {
+  for (const field of fields) {
+    const value = body?.[field];
+    if (value !== undefined && typeof value !== 'string') {
+      return field;
+    }
+  }
+  return null;
+}
 
 // ============================================================
 // HELPERS
@@ -127,7 +150,7 @@ async function revokeAllUserSessions(userId) {
   await RefreshSession.updateMany({ userId, revokedAt: null }, { revokedAt: new Date() });
 }
 
-function validatePasswordStrength(password, email, name) {
+export function validatePasswordStrength(password, email, name) {
   if (typeof password !== 'string' || password.length < 10 || password.length > 128) {
     return 'Password must be between 10 and 128 characters.';
   }
@@ -167,6 +190,12 @@ router.post('/register', registerLimiter, async (req, res) => {
     assertSecretsConfigured();
     const { email, password, name, company } = req.body || {};
 
+    // Strict type checking: reject non-string email/password/name before any DB access
+    const badField = validateStringFields(req.body, ['email', 'password', 'name', 'company']);
+    if (badField) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+
     if (!email || !password || !name) {
       return res.status(400).json({ error: 'Email, password, and name are required.' });
     }
@@ -181,33 +210,85 @@ router.post('/register', registerLimiter, async (req, res) => {
       return res.status(400).json({ error: passwordError });
     }
 
+    const normalised = emailValidation.normalised;
+
     // Check if user exists (but don't reveal)
-    const existingUser = await User.findOne({ email: emailValidation.normalised }).select('+passwordHash').lean();
+    const existingUser = await User.findOne({ email: normalised }).select('+passwordHash').lean();
 
     // Always hash to prevent timing attacks
     const passwordHash = await hashPassword(password);
 
+    let userCreated = false;
+    let userExisted = false;
+    let userVerified = false;
+
     if (existingUser) {
+      userExisted = true;
+      userVerified = existingUser.emailVerified === true;
       // User exists - respond same as if not, but don't create
-      console.log(`[auth] Registration attempt for existing email: ${emailValidation.normalised}`);
     } else {
       await User.create({
-        email: emailValidation.normalised,
+        email: normalised,
         passwordHash,
         name: name.trim(),
         company: company?.trim() || '',
         role: 'client',
         emailVerified: false,
       });
+      userCreated = true;
     }
 
-    // Send verification link (always, to prevent enumeration)
-    await sendVerificationLink(emailValidation.normalised, req.ip);
+    // Branch table (dev-only):
+    // 1. New user created -> sendVerificationLink
+    // 2. Existing verified user -> no mail (anti-enumeration)
+    // 3. Existing UNVERIFIED user -> sendVerificationLink (fresh link)
+    // 4. Rate limited by registerLimiter -> 429 before reaching here
 
+    let mailResult = { sent: false, cooldown: null, reason: 'unknown' };
+
+    if (userCreated) {
+      // New user - send verification link
+      mailResult = await sendVerificationLink(normalised, req.ip);
+      if (process.env.NODE_ENV !== 'production') {
+        if (mailResult.sent) {
+          console.log('[register] created new user, mail sent');
+        } else if (mailResult.cooldown) {
+          console.log('[register] created new user, mail FAILED (cooldown)');
+        } else {
+          const redacted = String(mailResult.reason || '').replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[redacted]').replace(/https?:\/\/[^\s]+/g, '[redacted]');
+          console.error(`[register] created new user, mail FAILED (reason=${redacted.slice(0, 100)})`);
+        }
+      }
+    } else if (userExisted && userVerified) {
+      // Existing verified account - no mail sent (anti-enumeration)
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('[register] existing verified account, no mail (anti-enumeration)');
+      }
+    } else if (userExisted && !userVerified) {
+      // Existing UNVERIFIED account - send fresh verification link
+      mailResult = await sendVerificationLink(normalised, req.ip);
+      if (process.env.NODE_ENV !== 'production') {
+        if (mailResult.sent) {
+          console.log('[register] existing UNVERIFIED account, new link sent');
+        } else if (mailResult.cooldown) {
+          console.log(`[register] existing UNVERIFIED account, cooldown active (${mailResult.cooldown}s)`);
+        } else {
+          const redacted = String(mailResult.reason || '').replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[redacted]').replace(/https?:\/\/[^\s]+/g, '[redacted]');
+          console.error(`[register] existing UNVERIFIED account, mail FAILED (reason=${redacted.slice(0, 100)})`);
+        }
+      }
+    }
+
+    // Don't fail registration if email sending fails - account is created/verified as appropriate
+    // Public response stays identical to prevent enumeration
     return res.status(201).json({ message: 'If the email is valid, a verification link has been sent.' });
   } catch (err) {
     if (process.env.NODE_ENV !== 'production') {
-      console.error('Registration error:', err);
+      // Dev-only logging: no secrets, no payload
+      const msg = String(err?.message || err);
+      const redacted = msg.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[redacted]')
+        .replace(/https?:\/\/[^\s]+/g, '[redacted]');
+      console.error(`[register] Error: name=${err?.name} code=${err?.code} msg=${redacted.slice(0, 120)}`);
     }
     return res.status(500).json({ error: 'Unable to register right now. Please try again.' });
   }
@@ -228,7 +309,8 @@ router.post('/verify-link', verifyLinkLimiter, async (req, res) => {
       return res.status(400).json({ error: emailValidation.reason });
     }
 
-    const normalised = normaliseEmailForRateLimit(email);
+    // Use storage email (preserves +alias) for EmailCode and User lookups
+    const normalised = emailValidation.normalised;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
     const codeDoc = await EmailCode.findOne({
@@ -320,19 +402,27 @@ router.post('/login', loginLimiter, async (req, res) => {
     assertSecretsConfigured();
     const { email, password } = req.body || {};
 
+    // Strict type checking: reject non-string email/password before any DB access
+    const badField = validateStringFields(req.body, ['email', 'password']);
+    if (badField) {
+      await dummyHashCompare(); // Constant time
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+
     if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
+      await dummyHashCompare(); // Constant time
+      return res.status(401).json({ error: 'Email or password is incorrect.' });
     }
 
     const emailValidation = await validateEmailAddress(email);
     if (!emailValidation.valid) {
-      await dummyHashCompare();
+      await dummyHashCompare(); // Constant time
       return res.status(401).json({ error: 'Email or password is incorrect.' });
     }
 
     const user = await User.findOne({ email: emailValidation.normalised }).select('+passwordHash');
     if (!user) {
-      await dummyHashCompare();
+      await dummyHashCompare(); // Constant time for non-existent users
       return res.status(401).json({ error: 'Email or password is incorrect.' });
     }
 
@@ -462,6 +552,13 @@ router.post('/logout', async (req, res) => {
 router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   try {
     const { email } = req.body || {};
+
+    // Strict type checking
+    const badField = validateStringFields(req.body, ['email']);
+    if (badField) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+
     if (!email) {
       return res.status(400).json({ error: 'Email is required.' });
     }
@@ -492,6 +589,12 @@ router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
     assertSecretsConfigured();
     const { email, token, password } = req.body || {};
 
+    // Strict type checking
+    const badField = validateStringFields(req.body, ['email', 'token', 'password']);
+    if (badField) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+
     if (!email || !token || !password) {
       return res.status(400).json({ error: 'Email, token, and new password are required.' });
     }
@@ -501,7 +604,8 @@ router.post('/reset-password', resetPasswordLimiter, async (req, res) => {
       return res.status(400).json({ error: emailValidation.reason });
     }
 
-    const normalised = normaliseEmailForRateLimit(email);
+    // Use storage email (preserves +alias) for EmailCode and User lookups
+    const normalised = emailValidation.normalised;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
     const codeDoc = await EmailCode.findOne({

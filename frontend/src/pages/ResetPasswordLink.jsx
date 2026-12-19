@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -12,6 +12,15 @@ export default function ResetPasswordLink() {
   const email = searchParams.get('email') || '';
   const token = searchParams.get('token') || '';
 
+  // Remove token from URL after reading it (prevents token leakage on refresh/history)
+  useEffect(() => {
+    if (token) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('token');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, [token]);
+
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -20,6 +29,7 @@ export default function ResetPasswordLink() {
   const [resendSuccess, setResendSuccess] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const hasSubmittedRef = useRef(false); // Guard against StrictMode double calls
 
   useEffect(() => {
     if (!email || !token) {
@@ -51,8 +61,15 @@ export default function ResetPasswordLink() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // Guard against React StrictMode double invocation in dev
+    if (hasSubmittedRef.current) return;
+    hasSubmittedRef.current = true;
+
     const err = validatePassword();
-    if (err) return setError(err);
+    if (err) {
+      hasSubmittedRef.current = false;
+      return setError(err);
+    }
 
     setIsSubmitting(true);
     setError('');
@@ -63,9 +80,11 @@ export default function ResetPasswordLink() {
         setDone(true);
       } else {
         setError(result.message || 'Invalid or expired link.');
+        hasSubmittedRef.current = false;
       }
     } catch {
       setError('Unable to reset password. Please try again.');
+      hasSubmittedRef.current = false;
     } finally {
       setIsSubmitting(false);
     }

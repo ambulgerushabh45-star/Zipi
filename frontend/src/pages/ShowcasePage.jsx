@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -35,10 +35,11 @@ import ProductGallery from '@/components/product/ProductGallery';
 import ControllerInspector from '@/components/product/ControllerInspector';
 import QuantityStepper from '@/components/contact/QuantityStepper';
 import QuoteModal from '@/components/common/QuoteModal';
-import CinematicShowcase from '@/components/showcase/CinematicShowcase';
+// Lazy imports to avoid "dynamic import will not move module" warnings
+const CinematicShowcase = lazy(() => import('@/components/showcase/CinematicShowcase'));
+const SpecsCounter = lazy(() => import('@/components/showcase/effects/SpecsCounter'));
 import ProductCard from '@/components/product/ProductCard';
 import Footer from '@/components/layout/Footer';
-import { SpecsCounter } from '@/components/showcase/effects';
 
 const DETAIL_TABS = [
   { id: 'overview', label: 'Overview' },

@@ -12,19 +12,24 @@ import IntroVideo from '@/components/IntroVideo';
 import { AuthProvider } from '@/context/AuthContext';
 import { AdminRoute } from '@/components/auth/ProtectedRoute';
 
+// Eager: Home page (first paint critical)
 import HomePage from '@/pages/HomePage';
-import DefencePage from '@/pages/DefencePage';
-import AgriculturePage from '@/pages/AgriculturePage';
-import ProductsPage from '@/pages/ProductsPage';
-import ShowcasePage from '@/pages/ShowcasePage';
-import ControllersPage from '@/pages/ControllersPage';
-import CheckoutPage from '@/pages/CheckoutPage';
-import WishlistPage from '@/pages/WishlistPage';
-import AboutPage from '@/pages/AboutPage';
-import ContactPage from '@/pages/ContactPage';
-import AdminInquiriesPage from '@/pages/AdminInquiriesPage';
-import VerifyEmailLink from '@/pages/VerifyEmailLink';
 
+// Lazy: All other pages for route-level code splitting
+const DefencePage = lazy(() => import('@/pages/DefencePage'));
+const AgriculturePage = lazy(() => import('@/pages/AgriculturePage'));
+const ProductsPage = lazy(() => import('@/pages/ProductsPage'));
+const ShowcasePage = lazy(() => import('@/pages/ShowcasePage'));
+const ControllersPage = lazy(() => import('@/pages/ControllersPage'));
+const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'));
+const WishlistPage = lazy(() => import('@/pages/WishlistPage'));
+const AboutPage = lazy(() => import('@/pages/AboutPage'));
+const ContactPage = lazy(() => import('@/pages/ContactPage'));
+const AdminInquiriesPage = lazy(() => import('@/pages/AdminInquiriesPage'));
+const VerifyEmailLink = lazy(() => import('@/pages/VerifyEmailLink'));
+const ResetPasswordLink = lazy(() => import('@/pages/ResetPasswordLink'));
+
+// Cinematic showcase (already lazy in App, but also imported statically in ShowcasePage - fix warning)
 const CinematicShowcase = lazy(() => import('@/components/showcase/CinematicShowcase'));
 
 function App() {
@@ -88,6 +93,7 @@ function App() {
               <Route path="/wishlist" element={<WishlistPage onOpenShowcase={openShowcase} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/verify-email" element={<VerifyEmailLink />} />
+              <Route path="/reset-password" element={<ResetPasswordLink />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route
                 path="/admin/inquiries"

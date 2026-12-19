@@ -12,7 +12,9 @@
     "check:db": "node scripts/check-db.js",
     "test:mail": "node scripts/test-mail.js",
     "dev:db": "node scripts/dev-db.js",
-    "security:check": "node scripts/security-check.js"
+    "security:check": "node scripts/security-check.js",
+    "debug:register": "node scripts/register-debug.js",
+    "check:imports": "node scripts/smoke-imports.js"
   },
   "engines": {
     "node": ">=18.0.0"

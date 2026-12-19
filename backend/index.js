@@ -34,6 +34,7 @@ const [
   { default: helmet },
   { default: mongoose },
   { default: cookieParser },
+  { default: rateLimit },
   { default: inquiryRoutes },
   { default: orderRoutes },
   { default: authRoutes },
@@ -47,6 +48,7 @@ const [
   import('helmet'),
   import('mongoose'),
   import('cookie-parser'),
+  import('express-rate-limit'),
   import('./routes/inquiries.js'),
   import('./routes/orders.js'),
   import('./routes/auth.js'),
@@ -61,11 +63,15 @@ let httpServer;
 let shuttingDown = false;
 
 // ============================================================
-// SECURITY MIDDLEWARE
+// SECURITY MIDDWARE - MUST BE FIRST (before any rate limiters/routes)
 // ============================================================
 app.set('trust proxy', 1);
 
+// Disable X-Powered-By immediately (before any response can be sent)
+app.disable('x-powered-by');
+
 // Helmet with CSP, HSTS, no x-powered-by, Referrer-Policy, Permissions-Policy
+// Applied BEFORE any rate limiter so even 429 responses carry safe headers
 app.use(
   helmet({
     hsts: {
@@ -102,6 +108,17 @@ app.use(
     hidePoweredBy: true,
   })
 );
+
+// Global rate limiter (~300 requests per 15 minutes per IP)
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait 15 minutes.' },
+  skip: () => process.env.NODE_ENV === 'test',
+});
+app.use(globalLimiter);
 
 // Force HTTPS in production
 if (process.env.NODE_ENV === 'production') {
@@ -200,11 +217,24 @@ app.use('/api', inquiryRoutes);
 app.use('/api', orderRoutes);
 
 // ============================================================
-// ERROR HANDLING
+// 404 HANDLER (must be after all routes)
+// ============================================================
+app.use((_req, res) => {
+  return res.status(404).json({ error: 'Not found' });
+});
+
+// ============================================================
+// ERROR HANDLING (must be last)
 // ============================================================
 app.use((err, _req, res, _next) => {
+  // Log full error internally (no secrets due to safeMongoError)
   console.error('Unhandled error:', err);
-  return res.status(500).json({ error: 'Internal server error.' });
+  // In production, never leak stack traces or file paths
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(500).json({ error: 'Server error' });
+  }
+  // In development, include minimal error info for debugging
+  return res.status(500).json({ error: 'Internal server error.', details: err?.message });
 });
 
 // ============================================================
