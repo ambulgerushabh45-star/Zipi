@@ -35,7 +35,7 @@
 
 ## Backend - Render, Railway, or any Node host
 
-1. Create a Node web service with `server` as the root directory.
+1. Create a Node web service with `backend` as the root directory.
 2. Set build command to `npm install`.
 3. Set start command to `npm start`.
 4. **REQUIRED environment variables** (the server will NOT start without these):
@@ -85,7 +85,7 @@
     # In backend host shell or locally pointing to production DB:
     ADMIN_EMAIL=admin@yourdomain.com \
     NODE_ENV=production \
-    node server/scripts/create-admin.js --confirm-production
+    node backend/scripts/create-admin.js --confirm-production
     # Prompts for password (hidden), creates/updates admin with role='admin', emailVerified=true
     ```
 
@@ -119,14 +119,14 @@
 For local development without a hosted MongoDB, an embedded database is provided:
 
 ```bash
-# Terminal 1: Start embedded MongoDB (persistent data in server/.dev-data)
-cd server && npm run dev:db
+# Terminal 1: Start embedded MongoDB (persistent data in backend/.dev-data)
+cd backend && npm run dev:db
 
 # Terminal 2: Start backend (connects to mongodb://127.0.0.1:27017/zipi_dev)
-cd server && npm run dev
+cd backend && npm run dev
 ```
 
 - **dev:db** is for local development ONLY.
 - Production uses a hosted MongoDB (Atlas) via `MONGODB_URI` set in the hosting dashboard.
-- Data persists in `server/.dev-data/` (git-ignored) using wiredTiger storage engine.
+- Data persists in `backend/.dev-data/` (git-ignored) using wiredTiger storage engine.
 - First run downloads MongoDB binaries (~100 MB) — requires internet.

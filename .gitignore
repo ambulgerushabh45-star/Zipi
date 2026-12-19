@@ -1,18 +1,23 @@
 # Development embedded MongoDB data
-server/.dev-data/
+backend/.dev-data/
 
 # Dependencies
 node_modules/
+frontend/node_modules/
+backend/node_modules/
 
 # Build output
 dist/
 build/
+frontend/dist/
 
 # Environment files
 .env
 .env.*
-server/.env
-server/.env.*
+frontend/.env
+frontend/.env.*
+backend/.env
+backend/.env.*
 
 # Logs
 *.log
