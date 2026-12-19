@@ -215,6 +215,13 @@ export function submitAuthVerifyEmail(payload) {
   });
 }
 
+export function submitAuthVerifyLink(payload) {
+  return requestWithCsrf('/auth/verify-link', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function submitAuthResendCode(payload) {
   return requestWithCsrf('/auth/resend-code', {
     method: 'POST',

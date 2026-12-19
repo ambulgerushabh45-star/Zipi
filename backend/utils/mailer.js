@@ -89,13 +89,6 @@ export function renderInquiryOrderSummary(inquiry) {
   return { html, text };
 }
 
-export function getLogoUrl() {
-  const configured = process.env.LOGO_URL?.trim();
-  return configured && /^https:\/\//i.test(configured)
-    ? configured
-    : 'https://www.zipiinnovation.com/zipi-logo-full.png';
-}
-
 let cachedTransporter = null;
 
 /**
@@ -164,17 +157,36 @@ export async function verifySmtp() {
 }
 
 /**
- * Builds the verification/reset link URL from CLIENT_ORIGIN.
+ * Get the base URL for email links and assets.
+ * Uses PUBLIC_SITE_URL (required in production, must be https).
+ * Falls back to CLIENT_ORIGIN for local development.
+ */
+function getPublicSiteUrl() {
+  const url = process.env.PUBLIC_SITE_URL?.trim();
+  if (url) return url;
+  return process.env.CLIENT_ORIGIN?.trim() || 'http://localhost:5173';
+}
+
+/**
+ * Builds the verification/reset link URL from PUBLIC_SITE_URL (or CLIENT_ORIGIN fallback).
  */
 function buildAuthLink(path, email, token) {
-  const origin = process.env.CLIENT_ORIGIN?.trim() || 'http://localhost:5173';
+  const origin = getPublicSiteUrl();
   const params = new URLSearchParams({ email, token });
-  return `${origin}${path}?${params.toString()}`;
+  return `${origin.replace(/\/$/, '')}${path}?${params.toString()}`;
+}
+
+/**
+ * Get the logo URL for emails - uses absolute URL from PUBLIC_SITE_URL
+ */
+export function getLogoUrl() {
+  const baseUrl = getPublicSiteUrl();
+  return `${baseUrl.replace(/\/$/, '')}/zipi-mark-transparent.png`;
 }
 
 /**
  * Sends a generic link email (verification or password reset).
- * When SMTP is off and NODE_ENV !== 'production', prints link to console.
+ * Does not log links or tokens.
  */
 async function sendAuthLinkEmail({ email, subject, textBody, htmlBody, purpose, devLogPrefix }) {
   const transporter = getTransporter();
@@ -182,7 +194,7 @@ async function sendAuthLinkEmail({ email, subject, textBody, htmlBody, purpose, 
 
   if (!transporter || mailDisabled) {
     if (process.env.NODE_ENV !== 'production') {
-      console.log(`[DEV] ${devLogPrefix} for ${email}: ${textBody.match(/https?:\/\/[^\s]+/)?.[0] || '(link)'}`);
+      console.log(`[DEV] ${devLogPrefix} email skipped (SMTP not configured)`);
     }
     return { sent: false, reason: 'smtp_unconfigured_or_disabled' };
   }
@@ -209,11 +221,30 @@ async function sendAuthLinkEmail({ email, subject, textBody, htmlBody, purpose, 
 
 /**
  * Sends email verification link.
+ * Generates a 32-byte random token, stores SHA-256 hash in EmailCode, and emails the link.
  */
 export async function sendVerificationLink(email, ip) {
-  // Generate 32-byte random token, store SHA-256 hash in EmailCode (handled by route)
+  // Generate 32-byte random token
   const token = crypto.randomBytes(32).toString('hex');
+  // Hash token with SHA-256 for storage (not HMAC - token is random, not a code)
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const verifyUrl = buildAuthLink('/verify-email', email, token);
+
+  // Invalidate any existing unused verification codes for this email
+  await EmailCode.updateMany(
+    { email: normaliseEmailForRateLimit(email), purpose: 'verify_email', usedAt: null },
+    { usedAt: new Date() }
+  );
+
+  // Store the token hash in EmailCode with 24-hour expiry
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await EmailCode.create({
+    email: normaliseEmailForRateLimit(email),
+    purpose: 'verify_email',
+    codeHash: tokenHash,
+    expiresAt,
+    ip,
+  });
 
   const textBody = [
     'ZIPI DRONES & CONTROLS // MISSION CONTROL DESK',
@@ -262,10 +293,28 @@ export async function sendVerificationLink(email, ip) {
 
 /**
  * Sends password reset link.
+ * Generates a 32-byte random token, stores SHA-256 hash in EmailCode, and emails the link.
  */
 export async function sendPasswordResetLink(email, ip) {
   const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const resetUrl = buildAuthLink('/reset-password', email, token);
+
+  // Invalidate any existing unused reset codes for this email
+  await EmailCode.updateMany(
+    { email: normaliseEmailForRateLimit(email), purpose: 'reset_password', usedAt: null },
+    { usedAt: new Date() }
+  );
+
+  // Store the token hash in EmailCode with 30-minute expiry
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  await EmailCode.create({
+    email: normaliseEmailForRateLimit(email),
+    purpose: 'reset_password',
+    codeHash: tokenHash,
+    expiresAt,
+    ip,
+  });
 
   const textBody = [
     'ZIPI DRONES & CONTROLS // MISSION CONTROL DESK',

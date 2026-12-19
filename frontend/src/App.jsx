@@ -23,6 +23,7 @@ import WishlistPage from '@/pages/WishlistPage';
 import AboutPage from '@/pages/AboutPage';
 import ContactPage from '@/pages/ContactPage';
 import AdminInquiriesPage from '@/pages/AdminInquiriesPage';
+import VerifyEmailLink from '@/pages/VerifyEmailLink';
 
 const CinematicShowcase = lazy(() => import('@/components/showcase/CinematicShowcase'));
 
@@ -86,6 +87,7 @@ function App() {
               <Route path="/cart" element={<CheckoutPage />} />
               <Route path="/wishlist" element={<WishlistPage onOpenShowcase={openShowcase} />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/verify-email" element={<VerifyEmailLink />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route
                 path="/admin/inquiries"

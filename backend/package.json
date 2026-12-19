@@ -11,7 +11,8 @@
     "db:check": "node scripts/checkDb.js",
     "check:db": "node scripts/check-db.js",
     "test:mail": "node scripts/test-mail.js",
-    "dev:db": "node scripts/dev-db.js"
+    "dev:db": "node scripts/dev-db.js",
+    "security:check": "node scripts/security-check.js"
   },
   "engines": {
     "node": ">=18.0.0"

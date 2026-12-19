@@ -65,7 +65,7 @@ let shuttingDown = false;
 // ============================================================
 app.set('trust proxy', 1);
 
-// Helmet with CSP, HSTS, no x-powered-by
+// Helmet with CSP, HSTS, no x-powered-by, Referrer-Policy, Permissions-Policy
 app.use(
   helmet({
     hsts: {
@@ -86,6 +86,17 @@ app.use(
         baseUri: ["'self'"],
         formAction: ["'self'"],
       },
+    },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    permissionsPolicy: {
+      accelerometer: [],
+      camera: [],
+      geolocation: [],
+      gyroscope: [],
+      magnetometer: [],
+      microphone: [],
+      payment: [],
+      usb: [],
     },
     crossOriginEmbedderPolicy: false,
     hidePoweredBy: true,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2, MailCheck, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -17,6 +17,7 @@ export default function VerifyEmailLink() {
   const [isResending, setIsResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendSuccess, setResendSuccess] = useState(false);
+  const hasVerifiedRef = useRef(false);
 
   useEffect(() => {
     if (!email || !token) {
@@ -24,6 +25,10 @@ export default function VerifyEmailLink() {
       setMessage('Invalid verification link. Please request a new one.');
       return;
     }
+
+    // Guard against React 18 StrictMode double-invocation in dev
+    if (hasVerifiedRef.current) return;
+    hasVerifiedRef.current = true;
 
     const doVerify = async () => {
       try {
