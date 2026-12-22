@@ -169,43 +169,13 @@ export default function Navbar({ onOpenCart, introActive = false }) {
     <>
       <header
         ref={headerRef}
-        className={`fixed inset-x-0 top-0 z-50 border-b border-[#AAB7C6]/20 bg-[#080F1B]/95 pt-[env(safe-area-inset-top)] text-[#F5F8FC] shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-md transition-colors duration-300 ${
-          activeId ? 'bg-[#080F1B]/98 shadow-[0_16px_45px_rgba(0,0,0,0.6)]' : ''
-        }`}
-      >
-        {/* Top Tactical Mission Status Bar (smoothly collapses when scrolled) */}
-        <div
-          aria-hidden={scrolled}
-          className={`hidden overflow-hidden pointer-events-none transition-[height,opacity] duration-300 sm:block ${
-            scrolled
-              ? 'h-0 opacity-0 border-b-0'
-              : 'h-10 opacity-100 border-b border-white/5 bg-[#080F1B]/95'
+        className={`fixed inset-x-0 top-0 z-50 border-b border-[#AAB7C6]/20 bg-[#080F1B]/95 pt-[env(safe-area-inset-top)] text-[#F5F8FC] shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-md transition-colors duration-300 ${activeId ? 'bg-[#080F1B]/98 shadow-[0_16px_45px_rgba(0,0,0,0.6)]' : ''
           }`}
-        >
-          <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-[10px] font-mono text-[#AAB7C6]">
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 font-bold text-[#00C8E8]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#00C8E8] animate-pulse shadow-[0_0_8px_#00C8E8]" />
-                <span>FLEET TELEMETRY // ACTIVE</span>
-              </span>
-              <span className="text-white/20">|</span>
-              <span className="text-slate-300">NON-WEAPONIZED ISR DEFENCE &amp; PRECISION AGRI</span>
-            </div>
-            <div className="flex items-center gap-4 text-slate-300">
-              <span className="flex items-center gap-1.5">
-                <span className="text-[#00C8E8] font-bold">C2 LINK:</span>
-                <span>AES-256 ENCRYPTED</span>
-              </span>
-              <span className="text-white/20">|</span>
-              <span className="font-bold text-[#00C8E8]">{utcTime || '12:00:00 UTC'}</span>
-            </div>
-          </div>
-        </div>
+      >
 
         <div
-          className={`mx-auto flex max-w-[1440px] items-center gap-3 sm:gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] transition-[height] duration-200 ${
-            scrolled ? 'h-16' : 'h-20'
-          }`}
+          className={`mx-auto flex max-w-[1440px] items-center gap-3 sm:gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] transition-[height] duration-200 ${scrolled ? 'h-16' : 'h-20'
+            }`}
         >
           <Logo tone="light" hideForIntro={introActive} />
 

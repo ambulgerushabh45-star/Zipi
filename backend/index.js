@@ -314,8 +314,13 @@ async function start() {
   await verifySmtp();
 
   if (shuttingDown) return;
-  httpServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log('ZIPI Drones & Controls API listening.');
+  await new Promise((resolve, reject) => {
+    const server = app.listen(PORT, '0.0.0.0', () => {
+      console.log(`ZIPI Drones & Controls API listening on port ${PORT}.`);
+      resolve();
+    });
+    server.once('error', reject);
+    httpServer = server;
   });
 }
 
