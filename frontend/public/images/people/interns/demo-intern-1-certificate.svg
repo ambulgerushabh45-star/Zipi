@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img" aria-label="Sample internship certificate">
+  <!-- DEMO asset: sample certificate, dark site theme. No brand marks, no real
+       names, no dates and no numbers. -->
+  <defs>
+    <linearGradient id="certBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1a2c" />
+      <stop offset="1" stop-color="#08121f" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="850" fill="url(#certBg)" />
+
+  <!-- double cyan border -->
+  <rect x="14" y="14" width="1172" height="822" fill="none" stroke="#00C8E8" stroke-width="4" />
+  <rect x="32" y="32" width="1136" height="786" fill="none" stroke="#00C8E8" stroke-opacity="0.45" stroke-width="2" />
+
+  <!-- diagonal watermark -->
+  <text
+    x="600"
+    y="425"
+    transform="rotate(-30 600 425)"
+    text-anchor="middle"
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="84"
+    font-weight="700"
+    letter-spacing="6"
+    fill="#00C8E8"
+    fill-opacity="0.12"
+  >DEMO - SAMPLE ONLY</text>
+
+  <!-- title -->
+  <text
+    x="600"
+    y="235"
+    text-anchor="middle"
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="56"
+    font-weight="700"
+    fill="#f1f5f9"
+  >Certificate of Internship</text>
+  <rect x="470" y="258" width="260" height="3" fill="#00C8E8" fill-opacity="0.7" />
+
+  <!-- awardee -->
+  <text
+    x="600"
+    y="330"
+    text-anchor="middle"
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="26"
+    letter-spacing="3"
+    fill="#94a3b8"
+  >Awarded to</text>
+  <text
+    x="600"
+    y="400"
+    text-anchor="middle"
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="48"
+    font-weight="700"
+    fill="#f1f5f9"
+  >Aarav Mehta</text>
+  <rect x="490" y="420" width="220" height="2" fill="#00C8E8" fill-opacity="0.6" />
+  <text
+    x="600"
+    y="472"
+    text-anchor="middle"
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="26"
+    fill="#AAB7C6"
+  >for completing the demo internship program</text>
+
+  <!-- circular seal -->
+  <g fill="none" stroke="#00C8E8">
+    <circle cx="600" cy="590" r="58" stroke-width="3" stroke-opacity="0.8" />
+    <circle cx="600" cy="590" r="46" stroke-width="1.5" stroke-opacity="0.5" />
+    <path d="M600 566 L620 590 L600 614 L580 590 Z" stroke-width="2" stroke-opacity="0.75" />
+    <circle cx="600" cy="590" r="8" stroke-width="1.5" stroke-opacity="0.5" />
+  </g>
+
+  <!-- empty signature lines -->
+  <g stroke="#AAB7C6" stroke-opacity="0.6" stroke-width="2">
+    <line x1="150" y1="730" x2="470" y2="730" />
+    <line x1="730" y1="730" x2="1050" y2="730" />
+  </g>
+  <g
+    font-family="'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="22"
+    letter-spacing="2"
+    fill="#94a3b8"
+    text-anchor="middle"
+  >
+    <text x="310" y="766">Signature</text>
+    <text x="890" y="766">Date</text>
+  </g>
+</svg>

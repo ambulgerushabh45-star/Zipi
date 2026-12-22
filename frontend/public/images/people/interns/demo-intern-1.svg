@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Illustrated demo intern character">
+  <!-- DEMO asset: flat vector character, invented for this placeholder.
+       Drawn shapes only — it does not depict any real person. -->
+  <defs>
+    <linearGradient id="avatarBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1a2c" />
+      <stop offset="0.65" stop-color="#0ea5e9" />
+      <stop offset="1" stop-color="#00C8E8" />
+    </linearGradient>
+    <radialGradient id="avatarGlow" cx="0.5" cy="0.52" r="0.5">
+      <stop offset="0" stop-color="#00C8E8" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#00C8E8" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- navy-to-cyan background with a soft glow behind the character -->
+  <rect width="400" height="400" fill="url(#avatarBg)" />
+  <circle cx="200" cy="208" r="180" fill="url(#avatarGlow)" />
+
+  <!-- neck -->
+  <rect x="176" y="214" width="48" height="130" rx="22" fill="#E3B08A" />
+
+  <!-- shirt with a V neckline -->
+  <path
+    d="M88 400 C96 330 140 296 176 294 L200 332 L224 294 C260 296 304 330 312 400 Z"
+    fill="#162438"
+  />
+  <!-- collar -->
+  <path d="M176 294 L200 332 L144 318 Z" fill="#00C8E8" />
+  <path d="M224 294 L200 332 L256 318 Z" fill="#0EA5E9" />
+
+  <!-- hair behind the head (volume) -->
+  <ellipse
+    cx="200"
+    cy="158"
+    rx="86"
+    ry="84"
+    fill="#101B2B"
+    stroke="#00C8E8"
+    stroke-opacity="0.25"
+    stroke-width="3"
+  />
+
+  <!-- round face -->
+  <circle cx="200" cy="172" r="76" fill="#F3CAA6" />
+
+  <!-- short hair with a fringe -->
+  <path
+    d="M124 168 C124 112 152 84 200 84 C248 84 276 112 276 168
+       C272 146 264 132 248 130 C232 128 224 146 200 148
+       C176 146 168 128 152 130 C136 132 128 146 124 168 Z"
+    fill="#101B2B"
+  />
+
+  <!-- blush -->
+  <circle cx="152" cy="210" r="11" fill="#F49BB0" fill-opacity="0.4" />
+  <circle cx="248" cy="210" r="11" fill="#F49BB0" fill-opacity="0.4" />
+
+  <!-- eyebrows -->
+  <path
+    d="M160 168 Q174 160 188 166"
+    fill="none"
+    stroke="#101B2B"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+  <path
+    d="M212 166 Q226 160 240 168"
+    fill="none"
+    stroke="#101B2B"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- simple eyes -->
+  <circle cx="174" cy="190" r="7.5" fill="#101B2B" />
+  <circle cx="226" cy="190" r="7.5" fill="#101B2B" />
+
+  <!-- small smile -->
+  <path
+    d="M184 214 Q200 228 216 214"
+    fill="none"
+    stroke="#101B2B"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+</svg>

@@ -3,8 +3,9 @@ import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Users, Globe, Award } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { founders, team, developers, interns } from '@/data/people';
+import { founders, team, developers, interns, SHOW_DEMO_INTERNS } from '@/data/people';
 import PersonCard from '@/components/about/PersonCard';
+import InternCard from '@/components/about/InternCard';
 import Footer from '@/components/layout/Footer';
 
 const SECTIONS = {
@@ -49,8 +50,8 @@ const SECTIONS = {
     path: '/about/interns',
     label: 'Interns',
     title: 'Interns',
-    heading: 'Interns',
-    intro: 'Intern profiles.',
+    heading: 'Our interns',
+    intro: 'Meet the people learning and building with us.',
     people: interns,
   },
 };
@@ -62,6 +63,12 @@ export default function AboutPage({ section = 'company' }) {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   const activeSection = SECTIONS[section] || SECTIONS.company;
+  // people.js already drops demo interns when SHOW_DEMO_INTERNS is false; the
+  // render guard keeps that rule true here as well.
+  const sectionPeople =
+    activeSection.id === 'interns' && !SHOW_DEMO_INTERNS
+      ? activeSection.people.filter((person) => !person.demo)
+      : activeSection.people;
   useDocumentTitle(`${activeSection.title} | ZIPI`, undefined, { absolute: true });
 
   // Redirect short paths to /about/...
@@ -212,7 +219,7 @@ export default function AboutPage({ section = 'company' }) {
               {activeSection.intro}
             </p>
 
-            {activeSection.people.length === 0 ? (
+            {sectionPeople.length === 0 ? (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -223,9 +230,13 @@ export default function AboutPage({ section = 'company' }) {
               </motion.div>
             ) : (
               <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {activeSection.people.map((person) => (
-                  <PersonCard key={person.id} person={person} />
-                ))}
+                {sectionPeople.map((person) =>
+                  activeSection.id === 'interns' ? (
+                    <InternCard key={person.id} intern={person} />
+                  ) : (
+                    <PersonCard key={person.id} person={person} />
+                  ),
+                )}
               </div>
             )}
           </div>
