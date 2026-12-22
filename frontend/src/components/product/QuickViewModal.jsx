@@ -13,12 +13,13 @@ import {
   X,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useShop } from '@/hooks/useShop';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { CATEGORY_LABELS } from '@/data/products';
+import { CATEGORY_LABELS, hasProductViews } from '@/data/products';
 import { formatPrice } from '@/lib/format';
-import { getGroupedSpecs } from '@/lib/productMeta';
+import { getCardBadge, getGroupedSpecs, shouldRequestSpecSheet } from '@/lib/productMeta';
+import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 import StarRating from './StarRating';
 import ProductGallery from './ProductGallery';
 import Interactive3DViewer from './Interactive3DViewer';
@@ -30,7 +31,19 @@ const QUICK_TABS = [
   { id: 'box', label: 'In Box' },
 ];
 
-export default function QuickViewModal({ product, onClose, onRequestQuote }) {
+export default function QuickViewModal(props) {
+  const { product } = props;
+
+  // Products with views open the full-screen reveal (Photo mode first), never an
+  // overlay. Pushing keeps the entry behind it, so Back/Close returns there.
+  if (hasProductViews(product)) {
+    return <Navigate to={`/product/${product.id}?view=front&reveal=1`} state={{ fromCatalog: true }} />;
+  }
+
+  return <QuickViewModalLegacy {...props} />;
+}
+
+function QuickViewModalLegacy({ product, onClose, onRequestQuote }) {
   const { addToCart, toggleWishlist, wishlist } = useShop();
   const [color, setColor] = useState(product.colors?.[0]?.name || 'Standard');
   const [quantity, setQuantity] = useState(1);
@@ -45,6 +58,10 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
   const saved = wishlist.includes(product.id);
   const activeColorObj = product.colors?.find((c) => c.name === color) || product.colors?.[0];
   const isDrone = !product.hardwareType || product.hardwareType === 'drone';
+  const isEnquiryOnly = Boolean(product.enquiryOnly);
+  const hasRating = typeof product.rating === 'number' && Number.isFinite(product.rating);
+  const hasBoxItems = (product.inTheBox || []).length > 0;
+  const quickTabs = QUICK_TABS.filter((tab) => tab.id !== 'box' || hasBoxItems);
   const groupedSpecs = getGroupedSpecs(product.specs);
 
   const handleAdd = () => {
@@ -140,33 +157,37 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
               <span className="rounded-full border border-cyan-500/40 bg-cyan-950/60 px-3 py-0.5 font-mono text-[10px] uppercase tracking-widest text-cyan-300">
                 {CATEGORY_LABELS[product.category] || product.category}
               </span>
-              {product.badge && (
+              {getCardBadge(product) && (
                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-mono uppercase text-zinc-200">
-                  {product.badge}
+                  {getCardBadge(product)}
                 </span>
               )}
-              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                {product.stockStatus || (product.isQuoteRequired ? 'RFP / Made to Order' : 'In Stock')}
-              </span>
+              {!isEnquiryOnly && (
+                <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                  {product.stockStatus || (product.isQuoteRequired ? 'RFP / Made to Order' : 'In Stock')}
+                </span>
+              )}
             </div>
 
             <h2 className="mt-3 font-display text-2xl sm:text-3xl font-extrabold text-white">
               {product.name}
             </h2>
 
-            <div className="mt-2 flex items-center gap-3">
-              <StarRating rating={product.rating} count={product.reviewCount} size={13} />
-              <span className="text-xs font-mono text-[#AAB7C6]">
-                ({product.reviewCount} verified reviews)
-              </span>
-            </div>
+            {hasRating && !isEnquiryOnly && (
+              <div className="mt-2 flex items-center gap-3">
+                <StarRating rating={product.rating} count={product.reviewCount} size={13} />
+                <span className="text-xs font-mono text-[#AAB7C6]">
+                  ({product.reviewCount} verified reviews)
+                </span>
+              </div>
+            )}
 
             <p className="mt-3 text-sm leading-relaxed text-[#AAB7C6]">{product.description}</p>
 
             {/* Quick Tabs: Specs | Features | In Box */}
             <div className="mt-5">
               <div className="no-scrollbar flex min-w-0 max-w-full snap-x snap-mandatory items-center gap-4 overflow-x-auto border-b border-white/10 mb-3">
-                {QUICK_TABS.map((t) => (
+                {quickTabs.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -183,19 +204,23 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
               </div>
 
               {activeTab === 'specs' && (
-                <div className="max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 font-mono text-xs space-y-2">
-                  {groupedSpecs.flatMap((g) => g.rows).map((row) => (
-                    <div
-                      key={row.key}
-                      className="flex items-start justify-between gap-4 border-b border-white/5 pb-1.5 last:border-b-0 last:pb-0"
-                    >
-                      <span className="text-[#AAB7C6]">
-                        {row.label} <span className="text-[10px] text-slate-500">({row.unit})</span>
-                      </span>
-                      <strong className="text-right text-white">{row.value}</strong>
-                    </div>
-                  ))}
-                </div>
+                shouldRequestSpecSheet(product.specs) ? (
+                  <RequestSpecSheetCard product={product} />
+                ) : (
+                  <div className="max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 font-mono text-xs space-y-2">
+                    {groupedSpecs.flatMap((g) => g.rows).map((row) => (
+                      <div
+                        key={row.key}
+                        className="flex items-start justify-between gap-4 border-b border-white/5 pb-1.5 last:border-b-0 last:pb-0"
+                      >
+                        <span className="text-[#AAB7C6]">
+                          {row.label} <span className="text-[10px] text-slate-500">({row.unit})</span>
+                        </span>
+                        <strong className="text-right text-white">{row.value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )
               )}
 
               {activeTab === 'features' && (
@@ -222,7 +247,7 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
             </div>
 
             {/* Color Swatches */}
-            {product.colors?.length > 0 && (
+            {!isEnquiryOnly && product.colors?.length > 0 && (
               <div className="mt-4">
                 <p className="text-[11px] font-mono uppercase tracking-wider text-[#AAB7C6] mb-2">
                   Finish Variant: <span className="text-white font-bold">{color}</span>
@@ -261,50 +286,75 @@ export default function QuickViewModal({ product, onClose, onRequestQuote }) {
                 </span>
               </div>
 
-              <div className="flex items-center rounded-full border border-white/15 bg-white/5">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="p-2 text-zinc-400 hover:text-white"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <span className="w-8 text-center text-xs font-mono font-bold text-white">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                  className="p-2 text-zinc-400 hover:text-white"
-                  aria-label="Increase quantity"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              {!isEnquiryOnly && (
+                <div className="flex items-center rounded-full border border-white/15 bg-white/5">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    className="p-2 text-zinc-400 hover:text-white"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-8 text-center text-xs font-mono font-bold text-white">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                    className="p-2 text-zinc-400 hover:text-white"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {!product.isQuoteRequired && (
-                <button
-                  type="button"
-                  onClick={handleAdd}
-                  className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl bg-[#00C8E8] py-3 px-4 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] hover:brightness-110 transition shadow-[0_0_25px_rgba(0,200,232,0.4)]"
-                >
-                  {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-                  <span>{added ? 'Added to Cart' : 'Add to Cart'}</span>
-                </button>
-              )}
+              {isEnquiryOnly ? (
+                <>
+                  <Link
+                    to={`/contact?type=order&product=${product.id}`}
+                    onClick={onClose}
+                    className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl bg-[#00C8E8] py-3 px-4 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] hover:brightness-110 transition shadow-[0_0_25px_rgba(0,200,232,0.4)]"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>Send Enquiry</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleRequestQuote}
+                    className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl border border-[#00C8E8]/60 bg-[#00C8E8]/15 py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#00C8E8] hover:bg-[#00C8E8] hover:text-[#080F1B] transition"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>Request Quote</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  {!product.isQuoteRequired && (
+                    <button
+                      type="button"
+                      onClick={handleAdd}
+                      className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl bg-[#00C8E8] py-3 px-4 text-xs font-extrabold uppercase tracking-wider text-[#080F1B] hover:brightness-110 transition shadow-[0_0_25px_rgba(0,200,232,0.4)]"
+                    >
+                      {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                      <span>{added ? 'Added to Cart' : 'Add to Cart'}</span>
+                    </button>
+                  )}
 
-              {(product.isQuoteRequired || product.missionTag === 'defence') && (
-                <button
-                  type="button"
-                  onClick={handleRequestQuote}
-                  className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl border border-[#00C8E8]/60 bg-[#00C8E8]/15 py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#00C8E8] hover:bg-[#00C8E8] hover:text-[#080F1B] transition"
-                >
-                  <FileText className="h-4 w-4" />
-                  <span>Request Quote / RFP</span>
-                </button>
+                  {(product.isQuoteRequired || product.missionTag === 'defence') && (
+                    <button
+                      type="button"
+                      onClick={handleRequestQuote}
+                      className="flex-1 min-w-[150px] flex items-center justify-center gap-2 rounded-xl border border-[#00C8E8]/60 bg-[#00C8E8]/15 py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#00C8E8] hover:bg-[#00C8E8] hover:text-[#080F1B] transition"
+                    >
+                      <FileText className="h-4 w-4" />
+                      <span>Request Quote / RFP</span>
+                    </button>
+                  )}
+                </>
               )}
 
               <button

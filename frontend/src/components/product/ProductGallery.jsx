@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Crosshair, ImageOff, X, ZoomIn } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { hasProductViews } from '@/data/products';
 import ProductHotspots from './ProductHotspots';
 
 export default function ProductGallery({
@@ -10,9 +12,12 @@ export default function ProductGallery({
   activeColorHex,
   showHotspotsDefault = true,
 }) {
-  const images = Array.from(
-    new Set([product?.image, ...(product?.gallery || [])].filter(Boolean))
-  );
+  const navigate = useNavigate();
+  const hasViews = hasProductViews(product);
+  const viewImages = hasViews ? product.views.map((view) => view.src).filter(Boolean) : [];
+  const images = hasViews
+    ? Array.from(new Set(viewImages))
+    : Array.from(new Set([product?.image, ...(product?.gallery || [])].filter(Boolean)));
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -23,10 +28,24 @@ export default function ProductGallery({
   const lightboxRef = useRef(null);
   const touchStartX = useRef(null);
 
-  useFocusTrap(lightboxOpen, lightboxRef, () => setLightboxOpen(false));
+  useFocusTrap(lightboxOpen && !hasViews, lightboxRef, () => setLightboxOpen(false));
 
   const activeImage = images[activeIdx] || product?.image;
   const imageAlt = product?.imageAlt || `${product?.name} view ${activeIdx + 1}`;
+  const activeViewId = hasViews
+    ? (product.views.find((view) => view.src === activeImage)?.id ||
+        product.views[activeIdx]?.id ||
+        product.views[0]?.id)
+    : null;
+
+  const openFullView = () => {
+    if (!hasViews) {
+      setLightboxOpen(true);
+      return;
+    }
+    // View products always open Stage 1 at the selected photo; never an overlay.
+    navigate(`/product/${product.id}?view=${encodeURIComponent(activeViewId)}`);
+  };
 
   useEffect(() => {
     setImageFailed(false);
@@ -91,13 +110,13 @@ export default function ProductGallery({
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{
                 opacity: 1,
-                scale: isZooming && !showHotspots && product?.id !== 'zipi-controller-pro' ? 1.55 : 1,
+                scale: isZooming && !showHotspots ? 1.55 : 1,
               }}
               exit={{ opacity: 0 }}
               transition={{ duration: isZooming ? 0.12 : 0.28 }}
               style={{ transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }}
               className="h-full w-full object-contain filter drop-shadow-[0_20px_40px_rgba(0,0,0,0.7)] cursor-zoom-in"
-              onClick={() => setLightboxOpen(true)}
+              onClick={openFullView}
               onError={() => setImageFailed(true)}
             />
           )}
@@ -139,10 +158,10 @@ export default function ProductGallery({
 
           <button
             type="button"
-            onClick={() => setLightboxOpen(true)}
+            onClick={openFullView}
             className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-[#080F1B]/80 text-[#AAB7C6] backdrop-blur hover:border-[#00C8E8] hover:text-[#00C8E8] transition"
-            title="Click to enlarge"
-            aria-label="Open full image lightbox"
+            title={hasViews ? 'Open interactive product view' : 'Click to enlarge'}
+            aria-label={hasViews ? 'Open interactive product view' : 'Open full image lightbox'}
           >
             <ZoomIn className="h-4 w-4" />
           </button>
@@ -199,9 +218,9 @@ export default function ProductGallery({
         </div>
       )}
 
-      {/* Lightbox Modal with Focus Trap */}
+      {/* Lightbox Modal with Focus Trap (non-view products only) */}
       <AnimatePresence>
-        {lightboxOpen && (
+        {lightboxOpen && !hasViews && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/95 p-4 sm:p-8 backdrop-blur-md">
             <motion.div
               ref={lightboxRef}

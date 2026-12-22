@@ -9,7 +9,7 @@ const CATEGORY_DEFS = [
     id: 'uav-drones',
     hardwareType: 'drone',
     title: 'UAV Drones',
-    benefit: 'High-endurance airframes for non-weaponized ISR, rescue & precision spraying.',
+    benefit: 'Compact drone platforms with visible parts and details listed on each product page.',
     image: 'https://images.pexels.com/photos/17854251/pexels-photo-17854251.jpeg?auto=compress&cs=tinysrgb&w=1000',
     icon: Crosshair,
     link: '/products?category=uav-drones',
@@ -18,7 +18,7 @@ const CATEGORY_DEFS = [
     id: 'controllers',
     hardwareType: 'controller',
     title: 'Remote Controllers',
-    benefit: '2,000-nit daylight touchscreens, anti-jam RF links & multi-UAV handoffs.',
+    benefit: 'Daylight-readable controllers with encrypted datalinks, confirmed on enquiry.',
     image: 'https://images.pexels.com/photos/1034812/pexels-photo-1034812.jpeg?auto=compress&cs=tinysrgb&w=1000',
     icon: Radio,
     link: '/controllers',
@@ -27,7 +27,7 @@ const CATEGORY_DEFS = [
     id: 'gcs',
     hardwareType: 'gcs',
     title: 'Ground Control Stations',
-    benefit: 'IP67 Pelican briefcases, rugged field tablets & dual-screen command consoles.',
+    benefit: 'Ground control stations are available on request through our enquiry desk.',
     image: 'https://images.pexels.com/photos/1779487/pexels-photo-1779487.jpeg?auto=compress&cs=tinysrgb&w=1000',
     icon: Terminal,
     link: '/products?category=gcs',
@@ -36,7 +36,7 @@ const CATEGORY_DEFS = [
     id: 'avionics',
     hardwareType: 'avionics',
     title: 'Avionics & Datalink',
-    benefit: 'AES-256 IP mesh radios, LEO telemetry nodes & triple-redundant autopilots.',
+    benefit: 'Avionics and datalink modules are available on request through our enquiry desk.',
     image: 'https://images.pexels.com/photos/2582928/pexels-photo-2582928.jpeg?auto=compress&cs=tinysrgb&w=1000',
     icon: Cpu,
     link: '/products?category=avionics',
@@ -44,12 +44,15 @@ const CATEGORY_DEFS = [
 ];
 
 export default function ProductCategoryShowcase() {
-  const countsByType = useMemo(() => {
-    return PRODUCTS.reduce((acc, p) => {
+  const visibleCategories = useMemo(() => {
+    const countsByType = PRODUCTS.reduce((acc, p) => {
       const key = p.hardwareType || 'drone';
       acc[key] = (acc[key] || 0) + 1;
       return acc;
     }, {});
+    return CATEGORY_DEFS
+      .map((cat) => ({ ...cat, count: countsByType[cat.hardwareType] || 0 }))
+      .filter((cat) => cat.count > 0);
   }, []);
 
   return (
@@ -69,14 +72,13 @@ export default function ProductCategoryShowcase() {
             </h2>
           </div>
           <p className="max-w-md text-sm text-[#475569] leading-relaxed font-sans">
-            Engineered as one interoperable aerospace ecosystem spanning autonomous airframes, 2,000-nit daylight controllers, mission command briefcases, and encrypted datalinks.
+            Browse the hardware divisions currently published in the ZIPI catalog. Additional platforms and modules are available on request.
           </p>
         </Reveal>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {CATEGORY_DEFS.map((cat, idx) => {
+        <div className="grid gap-6 sm:grid-cols-2">
+          {visibleCategories.map((cat, idx) => {
             const IconComp = cat.icon;
-            const count = countsByType[cat.hardwareType] || 0;
             const direction = idx % 2 === 0 ? 'left' : 'right';
 
             return (
@@ -89,7 +91,7 @@ export default function ProductCategoryShowcase() {
                           <IconComp className="h-5 w-5" />
                         </div>
                         <span className="rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-3 py-1 font-mono text-[11px] font-bold text-[#080D14]">
-                          {count} {count === 1 ? 'System' : 'Systems'}
+                          {cat.count} {cat.count === 1 ? 'System' : 'Systems'}
                         </span>
                       </div>
 

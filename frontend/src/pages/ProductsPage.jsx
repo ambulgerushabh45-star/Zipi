@@ -1,10 +1,10 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, SlidersHorizontal, Sparkles, Eye, Heart, Plus, Layers, X, FileText, Check, ArrowRight, Gamepad2 } from 'lucide-react';
-import { PRODUCTS, CATEGORY_LABELS } from '@/data/products';
+import { PRODUCTS, CATEGORY_LABELS, hasProductViews } from '@/data/products';
 import { formatPrice } from '@/lib/format';
-import { getRangeValueKm } from '@/lib/productMeta';
+import { getCardBadge, getProductCardImage, getRangeValueKm } from '@/lib/productMeta';
 import { useShop } from '@/hooks/useShop';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Reveal, Tilt } from '@/components/motion';
@@ -13,7 +13,6 @@ import QuoteModal from '@/components/common/QuoteModal';
 import StarRating from '@/components/product/StarRating';
 import ProductCardImage from '@/components/product/ProductCardImage';
 import Footer from '@/components/layout/Footer';
-import DroneRender from '@/components/showcase/DroneRender';
 
 const FILTER_TABS = [
     { id: 'all', label: 'All Systems' },
@@ -27,14 +26,73 @@ const FILTER_TABS = [
     { id: 'accessories', label: 'Accessories' },
 ];
 
+const SPEC_PENDING = 'To be confirmed';
+
+/**
+ * True when the product publishes its own view/image set. HUD chips that are
+ * still the "To be confirmed" placeholder are dropped only on those cards
+ * (see below); the photo itself comes from getProductCardImage.
+ */
+function getCardImage(product) {
+    const views = Array.isArray(product?.views)
+        ? product.views.filter((view) => view && typeof view.src === 'string' && view.src.trim())
+        : [];
+    if (views.length > 0) return views[0].src;
+    const images = Array.isArray(product?.images)
+        ? product.images.filter((src) => typeof src === 'string' && src.trim())
+        : [];
+    if (images.length > 0) return images[0];
+    return null;
+}
+
+/**
+ * Values of the spec rows the card prints for this hardware type, mirroring
+ * the fallbacks used by the markup below so the placeholder check matches
+ * exactly what would be rendered.
+ */
+function getCardSpecValues(product) {
+    const specs = product?.specs || {};
+    if (product?.hardwareType === 'controller') {
+        return [
+            specs.display || 'FHD 2000-Nit',
+            specs.frequency || 'Dual-Band 2.4/5.8',
+            specs.batteryLife || '8.5 Hours',
+        ];
+    }
+    if (product?.hardwareType === 'gcs') {
+        return [
+            specs.screenSize || 'Dual 24" 4K',
+            specs.processor || 'Intel Core i7',
+            specs.ingressProtection || 'IP67 Sealed',
+        ];
+    }
+    if (product?.hardwareType === 'avionics') {
+        return [
+            specs.dataRate || '30 Mbps',
+            specs.latency || '< 12 ms',
+            specs.weight || '185 g',
+        ];
+    }
+    if (product?.hardwareType === 'drone' || (!product?.hardwareType && specs.flightTime)) {
+        const values = [specs.flightTime, specs.range, specs.maxSpeed];
+        if (specs.payloadCapacity) values.push(specs.payloadCapacity);
+        return values;
+    }
+    return [];
+}
+
 export default function ProductsPage({ onOpenShowcase, }) {
     useDocumentTitle('Hardware Catalog');
     const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
 
     const resolveCategoryFromParams = useCallback((params) => {
         const typeParam = params.get('type');
         if (typeParam === 'controller') return 'controllers';
-        return params.get('category') || 'all';
+        const cat = params.get('category') || 'all';
+        // Normalize: if category doesn't exist in FILTER_TABS, fall back to 'all'
+        const valid = FILTER_TABS.find((t) => t.id === cat);
+        return valid ? cat : 'all';
     }, []);
 
     const [selectedCategory, setSelectedCategory] = useState(() => resolveCategoryFromParams(searchParams));
@@ -296,6 +354,25 @@ export default function ProductsPage({ onOpenShowcase, }) {
                 const isSaved = wishlist.includes(product.id);
                 const isCompared = compare.includes(product.id);
                 const isAdded = addedItemNotice === product.id;
+                const cardImage = getCardImage(product);
+                // Photo actually shown on the card: the product's own view/image,
+                // else the neutral placeholder (never another product's photo).
+                const displayImage = getProductCardImage(product);
+                const badge = getCardBadge(product);
+                const replaceSpecRows = getCardSpecValues(product).filter((value) => value === SPEC_PENDING).length >= 3;
+                const flightChip = product.specs?.flightTime || product.specs?.batteryLife;
+                const rangeChip = product.specs?.range || product.specs?.transmissionRange;
+                // Cards rendered from their own view/image drop HUD chips whose value is
+                // still the placeholder; every other card keeps its original chip behaviour.
+                const showFlightChip = Boolean(flightChip) && !(cardImage && flightChip === SPEC_PENDING);
+                const showRangeChip = Boolean(rangeChip) && !(cardImage && rangeChip === SPEC_PENDING);
+                // Products with views open the full-screen reveal from Quick View / View
+                // Specs; every other card keeps the plain product-page link.
+                const hasViews = hasProductViews(product);
+                const revealTarget = hasViews ? `/product/${product.id}?view=front&reveal=1` : `/product/${product.id}`;
+                const catalogState = hasViews
+                    ? { sharedLayoutId: `catalog-${product.id}`, fromCatalog: true }
+                    : { sharedLayoutId: `catalog-${product.id}` };
                 return (<motion.article layout key={product.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.25 }} className="h-full">
                   <Tilt maxTilt={4} className="h-full">
                   <div className="hud-bracket group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-white/10 bg-[#0b1a2c]/90 p-5 transition-all duration-300 hover:border-cyan-400/50 hover:shadow-[0_0_35px_rgba(34,211,238,0.18)]">
@@ -306,8 +383,8 @@ export default function ProductsPage({ onOpenShowcase, }) {
                         <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-cyan-300">
                           {CATEGORY_LABELS[product.category] || product.category}
                         </span>
-                        {product.badge && (<span className="rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
-                            {product.badge}
+                        {badge && (<span className="rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                            {badge}
                           </span>)}
                       </div>
 
@@ -330,18 +407,18 @@ export default function ProductsPage({ onOpenShowcase, }) {
 
                     {/* Image Area with 3D Render, Spec Chips & Quick View on Hover */}
                     <motion.div layoutId={`catalog-${product.id}`} onClick={() => onOpenShowcase(product.id)} className="relative my-4 aspect-[4/3] overflow-hidden rounded-2xl bg-[#050b14] p-4 cursor-pointer flex items-center justify-center border border-white/5 group-hover:border-white/20 transition-all">
-                      {product.hardwareType === 'drone' ? (<DroneRender product={product} className="h-full w-full max-h-48"/>) : (<ProductCardImage src={product.image} alt={product.imageAlt || product.name} className="filter drop-shadow-[0_15px_30px_rgba(34,211,238,0.22)] rounded-xl group-hover:scale-105 transition-transform duration-500"/>)}
+                      <ProductCardImage src={displayImage} alt={product.imageAlt || product.name} className="filter drop-shadow-[0_15px_30px_rgba(34,211,238,0.22)] rounded-xl group-hover:scale-105 transition-transform duration-500"/>
 
                       {/* Spec-chip overlay on hover */}
                       <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap gap-1 opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 z-10">
-                        {(product.specs?.flightTime || product.specs?.batteryLife) && (
+                        {showFlightChip && (
                           <span className="rounded-md border border-[#00C8E8]/40 bg-[#080F1B]/90 px-2 py-0.5 font-mono text-[9px] font-bold text-[#00C8E8]">
-                            {product.specs.flightTime || product.specs.batteryLife}
+                            {flightChip}
                           </span>
                         )}
-                        {(product.specs?.range || product.specs?.transmissionRange) && (
+                        {showRangeChip && (
                           <span className="rounded-md border border-white/15 bg-[#080F1B]/90 px-2 py-0.5 font-mono text-[9px] text-white">
-                            {product.specs.range || product.specs.transmissionRange}
+                            {rangeChip}
                           </span>
                         )}
                       </div>
@@ -350,12 +427,16 @@ export default function ProductsPage({ onOpenShowcase, }) {
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 backdrop-blur-xs flex items-center justify-center gap-3 transition-opacity duration-300 z-20">
                         <button type="button" onClick={(e) => {
                         e.stopPropagation();
+                        if (hasViews) {
+                            navigate(revealTarget, { state: catalogState });
+                            return;
+                        }
                         setQuickViewProduct(product);
                     }} className="flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[#031018] hover:bg-white shadow">
                           <Eye className="h-3.5 w-3.5"/>
                           Quick View
                         </button>
-                        <Link to={`/product/${product.id}`} state={{ sharedLayoutId: `catalog-${product.id}` }} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#22d3ee] to-[#0ea5e9] px-3.5 py-1.5 text-xs font-bold text-[#031018] hover:brightness-110 shadow">
+                        <Link to={revealTarget} state={catalogState} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#22d3ee] to-[#0ea5e9] px-3.5 py-1.5 text-xs font-bold text-[#031018] hover:brightness-110 shadow">
                           <Sparkles className="h-3.5 w-3.5"/>
                           View Specs
                         </Link>
@@ -377,6 +458,11 @@ export default function ProductsPage({ onOpenShowcase, }) {
 
                     {/* SPECS REVEAL ADAPTED TO HARDWARE TYPE */}
                     <div className="mt-4 pt-3 border-t border-white/5 space-y-1.5 text-[11px] font-mono text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                      {replaceSpecRows ? (
+                        <div className="flex justify-between">
+                          <span>Full specifications available on request</span>
+                        </div>
+                      ) : (<>
                       {product.hardwareType === 'controller' && (<>
                           <div className="flex justify-between">
                             <span>Display Panel:</span>
@@ -440,6 +526,7 @@ export default function ProductsPage({ onOpenShowcase, }) {
                               <strong>{product.specs.payloadCapacity}</strong>
                             </div>)}
                         </>)}
+                      </>)}
                     </div>
                   </div>
 
@@ -458,6 +545,10 @@ export default function ProductsPage({ onOpenShowcase, }) {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {product.enquiryOnly ? (<Link to={`/contact?type=order&product=${product.id}`} className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-cyan-400/50 bg-cyan-400/15 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-400 hover:text-[#031018] active:scale-95">
+                          <FileText className="h-3.5 w-3.5"/>
+                          <span>Enquire</span>
+                        </Link>) : (<>
                       {product.isQuoteRequired ? (<button onClick={() => setQuoteModalProduct(product)} className="flex items-center gap-1.5 rounded-full border border-cyan-400/80 bg-cyan-950/60 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-400 hover:text-black transition active:scale-95 shadow-[0_0_15px_rgba(0,229,255,0.3)]">
                           <FileText className="h-3.5 w-3.5"/>
                           <span>Quote</span>
@@ -474,6 +565,7 @@ export default function ProductsPage({ onOpenShowcase, }) {
                       <button onClick={() => onOpenShowcase(product.id)} className="rounded-full border border-white/15 bg-white/5 p-2 text-[#94a3b8] hover:text-white hover:border-white/30 transition" title="View System Details">
                         <Eye className="h-3.5 w-3.5"/>
                       </button>
+                      </>)}
                     </div>
                   </div>
                   </div>

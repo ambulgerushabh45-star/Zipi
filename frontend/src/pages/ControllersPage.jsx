@@ -4,10 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Layers,
   Radio,
   RotateCcw,
-  ShoppingBag,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -30,7 +28,7 @@ import {
 import { PRODUCTS, getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import ProductCardImage from '@/components/product/ProductCardImage';
-import { useShop } from '@/hooks/useShop';
+import { getProductCardImage } from '@/lib/productMeta';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 const SPEC_ROWS = [
@@ -46,7 +44,6 @@ const SPEC_ROWS = [
 export default function ControllersPage() {
   useDocumentTitle('Remote Controllers');
   const shouldReduceMotion = useReducedMotion();
-  const { addToCart, compare, toggleCompare, notify } = useShop();
 
   const controllers = useMemo(
     () => PRODUCTS.filter((p) => p.hardwareType === 'controller'),
@@ -64,7 +61,7 @@ export default function ControllersPage() {
   const [quizComplete, setQuizComplete] = useState(false);
 
   // Selected controller for Hotspot & Kit Inspector
-  const [inspectedId, setInspectedId] = useState(controllers[0]?.id || 'rc-pro-tactical');
+  const [inspectedId, setInspectedId] = useState(controllers[0]?.id || null);
   const inspectedController =
     controllers.find((c) => c.id === inspectedId) || controllers[0];
 
@@ -88,20 +85,14 @@ export default function ControllersPage() {
 
   const recommendation = useMemo(() => {
     if (!quizComplete) return null;
-    const { primaryId, runnerUpId } = recommendControllers(quizAnswers);
-    return {
-      primary: getProduct(primaryId),
-      runnerUp: getProduct(runnerUpId),
-    };
-  }, [quizAnswers, quizComplete]);
+    const { primaryId } = recommendControllers(quizAnswers);
+    const primary = getProduct(primaryId) || controllers[0] || null;
+    const runnerUp = controllers.find((c) => c.id !== primary?.id) || null;
+    return { primary, runnerUp };
+  }, [controllers, quizAnswers, quizComplete]);
 
-  // Controllers shown in Compare Table: up to 3 compared controllers if any selected, else first 3 controllers
-  const comparedControllers = useMemo(() => {
-    const selected = compare
-      .map((id) => controllers.find((c) => c.id === id))
-      .filter(Boolean);
-    return selected.length > 0 ? selected.slice(0, 3) : controllers.slice(0, 3);
-  }, [compare, controllers]);
+  // Compare table shows up to 3 visible controllers.
+  const comparedControllers = useMemo(() => controllers.slice(0, 3), [controllers]);
 
   const activeQuestion = FINDER_QUESTIONS[quizStep];
 
@@ -142,7 +133,11 @@ export default function ControllersPage() {
                   </a>
                 </Magnetic>
                 <Link
-                  to="/contact?type=order&product=rc-pro-tactical"
+                  to={
+                    controllers[0]
+                      ? `/contact?type=order&product=${encodeURIComponent(controllers[0].id)}`
+                      : '/contact'
+                  }
                   className="btn-mission-ghost min-h-[44px]"
                 >
                   <span>Enquire About Controllers</span>
@@ -315,24 +310,16 @@ export default function ControllersPage() {
                             </h4>
                             <p className="mt-1 text-xs text-[#94a3b8]">{item.tagline}</p>
                             <p className="mt-3 font-display text-2xl font-extrabold text-cyan-300">
-                              {formatPrice(item.price)}
+                              {formatPrice(item.price, item.currency)}
                             </p>
                           </div>
 
                           <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
-                            <button
-                              type="button"
-                              onClick={() => addToCart(item.id, item.colors?.[0]?.name || 'Standard')}
+                            <Link
+                              to={`/contact?type=order&product=${encodeURIComponent(item.id)}`}
                               className="btn-mission-primary flex-1 min-h-[44px]"
                             >
-                              <ShoppingBag className="h-4 w-4" />
-                              <span>Add to Cart</span>
-                            </button>
-                            <Link
-                              to={`/contact?type=order&product=${item.id}`}
-                              className="btn-mission-ghost min-h-[44px]"
-                            >
-                              <span>Enquire</span>
+                              <span>Send Enquiry</span>
                             </Link>
                           </div>
                         </div>
@@ -366,7 +353,6 @@ export default function ControllersPage() {
 
         <Stagger className="grid gap-6 md:grid-cols-2">
           {controllers.map((ctrl) => {
-            const isCompared = compare.includes(ctrl.id);
             const compatDroneNames = (CONTROLLER_COMPATIBILITY[ctrl.id] || [])
               .map((dId) => getProduct(dId)?.name?.replace('ZIPI ', ''))
               .filter(Boolean);
@@ -387,25 +373,14 @@ export default function ControllersPage() {
                             </Link>
                           </h3>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleCompare(ctrl.id)}
-                          aria-pressed={isCompared}
-                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 font-mono text-xs font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                            isCompared
-                              ? 'border-cyan-400 bg-cyan-400 text-[#031018]'
-                              : 'border-white/15 bg-[#050b14]/60 text-[#94a3b8] hover:text-white'
-                          }`}
-                        >
-                          <Layers className="h-3.5 w-3.5" />
-                          <span>{isCompared ? 'Compared' : 'Compare'}</span>
-                        </button>
+                        <span className="rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+                          Enquiry only
+                        </span>
                       </div>
 
                       <div className="relative my-5 aspect-[16/9] overflow-hidden rounded-2xl border border-white/10 bg-[#050b14]">
                         <ProductCardImage
-                          src={ctrl.image}
+                          src={getProductCardImage(ctrl)}
                           alt={ctrl.imageAlt || ctrl.name}
                           className="transition-transform duration-500 hover:scale-105"
                         />
@@ -432,7 +407,7 @@ export default function ControllersPage() {
                           </span>
                         </div>
                         <div className="rounded-xl border border-white/10 bg-[#050b14]/70 p-2.5">
-                          <span className="block text-[10px] uppercase text-[#94a3b8]">Rating</span>
+                          <span className="block text-[10px] uppercase text-[#94a3b8]">Protection</span>
                           <span className="font-bold text-cyan-300">
                             {ctrl.specs?.ingressProtection || '—'}
                           </span>
@@ -445,14 +420,20 @@ export default function ControllersPage() {
                           Works with:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
-                          {compatDroneNames.map((dName) => (
-                            <span
-                              key={dName}
-                              className="rounded-full border border-white/10 bg-[#050b14] px-2.5 py-1 font-mono text-[10px] text-[#f1f5f9]"
-                            >
-                              {dName}
+                          {compatDroneNames.length > 0 ? (
+                            compatDroneNames.map((dName) => (
+                              <span
+                                key={dName}
+                                className="rounded-full border border-white/10 bg-[#050b14] px-2.5 py-1 font-mono text-[10px] text-[#f1f5f9]"
+                              >
+                                {dName}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="font-mono text-[10px] text-[#94a3b8]">
+                              Compatibility details on request
                             </span>
-                          ))}
+                          )}
                         </div>
                       </div>
                     </div>
@@ -463,19 +444,11 @@ export default function ControllersPage() {
                       </span>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => addToCart(ctrl.id, ctrl.colors?.[0]?.name || 'Standard')}
+                        <Link
+                          to={`/contact?type=order&product=${encodeURIComponent(ctrl.id)}`}
                           className="btn-mission-primary min-h-[44px]"
                         >
-                          <ShoppingBag className="h-4 w-4" />
-                          <span>Add to Cart</span>
-                        </button>
-                        <Link
-                          to={`/contact?type=order&product=${ctrl.id}`}
-                          className="btn-mission-ghost min-h-[44px]"
-                        >
-                          <span>Enquire</span>
+                          <span>Send Enquiry</span>
                         </Link>
                       </div>
                     </div>
@@ -508,7 +481,6 @@ export default function ControllersPage() {
                     type="button"
                     onClick={() => {
                       setInspectedId(ctrl.id);
-                      notify(`Loaded ${ctrl.name} in inspector`, 'info');
                     }}
                     className={`min-h-[44px] rounded-xl border px-3.5 py-2 font-mono text-xs font-semibold transition ${
                       inspectedController.id === ctrl.id

@@ -6,32 +6,16 @@ import {
   Radar,
   Radio,
   Lock,
-  Sparkles,
-  ShoppingBag,
-  Heart,
-  FileText,
   Compass,
+  FileText,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PRODUCTS } from '@/data/products';
-import { formatPrice } from '@/lib/format';
-import { useShop } from '@/hooks/useShop';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import Footer from '@/components/layout/Footer';
-import DroneRender from '@/components/showcase/DroneRender';
-import QuoteModal from '@/components/common/QuoteModal';
-import { Reveal, Stagger, StaggerItem, Tilt } from '@/components/motion';
+import { Reveal, Stagger, StaggerItem } from '@/components/motion';
 
 const DEFENCE_BANNER =
   'https://images.pexels.com/photos/17854251/pexels-photo-17854251.jpeg?auto=compress&cs=tinysrgb&w=1920';
-
-const SUB_CATEGORIES = [
-  'All Defence Systems',
-  'Surveillance Drones',
-  'Reconnaissance Drones',
-  'Security Monitoring Drones',
-  'Search and Rescue Drones',
-];
 
 const DEFENCE_MISSIONS = [
   {
@@ -43,7 +27,6 @@ const DEFENCE_MISSIONS = [
     tagline: 'High-altitude loiter with dual daylight EO and radiometric FLIR thermal sensor feeds.',
     summary:
       'Engineered for 24/7 continuous perimeter and strategic infrastructure vigilance. Equipped with an optical zoom gimbal capable of monitoring wide corridors without acoustic compromise.',
-    droneId: 'recon-raven',
     telemetry: {
       altitude: '2,400 M ASL',
       range: '25.0 KM LOS',
@@ -88,12 +71,6 @@ const DEFENCE_MISSIONS = [
           'Dual-redundant lithium battery architecture with live cell telemetry and rapid turnaround swaps.',
       },
     ],
-    matchedIds: {
-      drone: 'recon-raven',
-      controller: 'rc-pro-tactical',
-      gcs: 'gcs-portable-briefcase',
-      avionics: 'datalink-air-mesh',
-    },
   },
   {
     id: 'reconnaissance',
@@ -104,7 +81,6 @@ const DEFENCE_MISSIONS = [
     tagline: 'Silent acoustic footprint for terrain and infrastructure verification.',
     summary:
       'Provides forward aerial observation ahead of search teams and civil infrastructure auditors. Features low-noise rotors and Starlight low-light optics.',
-    droneId: 'recon-raven',
     telemetry: {
       altitude: '1,800 M ASL',
       range: '18.0 KM LOS',
@@ -149,12 +125,6 @@ const DEFENCE_MISSIONS = [
           'Compact folding airframe ready for deployment in under 90 seconds from transport case.',
       },
     ],
-    matchedIds: {
-      drone: 'recon-raven',
-      controller: 'rc-longrange-x',
-      gcs: 'gcs-portable-briefcase',
-      avionics: 'datalink-air-mesh',
-    },
   },
   {
     id: 'border-security',
@@ -165,7 +135,6 @@ const DEFENCE_MISSIONS = [
     tagline: 'Scheduled autonomous patrols with perimeter anomaly alerts.',
     summary:
       'Engineered for continuous facility boundary monitoring, coastal patrols, and critical utility protection using non-weaponized sensor payloads.',
-    droneId: 'recon-raven',
     telemetry: {
       altitude: '1,200 M ASL',
       range: '30.0 KM RELAY',
@@ -210,12 +179,6 @@ const DEFENCE_MISSIONS = [
           'Supports automated dock handoffs for persistent non-stop perimeter coverage.',
       },
     ],
-    matchedIds: {
-      drone: 'recon-raven',
-      controller: 'rc-pro-tactical',
-      gcs: 'gcs-portable-briefcase',
-      avionics: 'datalink-air-mesh',
-    },
   },
   {
     id: 'search-rescue',
@@ -226,7 +189,6 @@ const DEFENCE_MISSIONS = [
     tagline: 'Thermal human body-heat detection and emergency lifeline payload delivery.',
     summary:
       'Built for mountain rescue, maritime emergency response, and disaster relief. Combines thermal survivor isolation with high-output spotlights and emergency supply drops.',
-    droneId: 'recon-raven',
     telemetry: {
       altitude: '3,800 M CEILING',
       range: '20.0 KM RELAY',
@@ -271,37 +233,19 @@ const DEFENCE_MISSIONS = [
           'Delivers radio beacons, medical kits, and thermal blankets to stranded survivors.',
       },
     ],
-    matchedIds: {
-      drone: 'recon-raven',
-      controller: 'rc-pro-tactical',
-      gcs: 'gcs-portable-briefcase',
-      avionics: 'datalink-air-mesh',
-    },
   },
 ];
 
-export default function DefencePage({ onOpenShowcase }) {
+export default function DefencePage() {
   useDocumentTitle('Defence & Perimeter Security');
   const shouldReduceMotion = useReducedMotion();
-  const { addToCart, wishlist, toggleWishlist } = useShop();
 
   const [selectedMissionId, setSelectedMissionId] = useState('surveillance');
   const [selectedCapabilityKey, setSelectedCapabilityKey] = useState('zoom');
   const [thermalViewActive, setThermalViewActive] = useState(false);
-  const [selectedSubCat, setSelectedSubCat] = useState('All Defence Systems');
-  const [quoteProduct, setQuoteProduct] = useState(null);
 
   const activeMission =
     DEFENCE_MISSIONS.find((m) => m.id === selectedMissionId) || DEFENCE_MISSIONS[0];
-  const activeMissionDrone =
-    PRODUCTS.find((p) => p.id === activeMission.droneId) ||
-    PRODUCTS.find((p) => p.category === 'defence');
-
-  const defenceProducts = PRODUCTS.filter((p) => p.category === 'defence');
-  const filteredProducts =
-    selectedSubCat === 'All Defence Systems'
-      ? defenceProducts
-      : defenceProducts.filter((p) => p.subCategory === selectedSubCat);
 
   const handleSelectMission = (id) => {
     setSelectedMissionId(id);
@@ -400,7 +344,7 @@ export default function DefencePage({ onOpenShowcase }) {
         </div>
       </section>
 
-      {/* 2. ANIMATED MISSION TABS (Sliding underline + Staggered Capabilities + Matched Bundle) */}
+      {/* 2. ANIMATED MISSION TABS (Sliding underline + Staggered Capabilities) */}
       <section id="defence-missions" className="scroll-mt-24 bg-[#08121f] border-b border-white/10 py-16 px-5 sm:px-8">
         <div className="mx-auto max-w-7xl space-y-8">
           <Reveal direction="up">
@@ -408,7 +352,7 @@ export default function DefencePage({ onOpenShowcase }) {
               NON-WEAPONIZED MISSION PROFILES
             </span>
             <h2 className="mt-2 font-display text-3xl sm:text-4xl font-extrabold text-[#f1f5f9]">
-              Mission Profiles &amp; Matched Hardware Suites
+              Mission Profiles &amp; Consultative Briefings
             </h2>
           </Reveal>
 
@@ -445,7 +389,7 @@ export default function DefencePage({ onOpenShowcase }) {
             })}
           </div>
 
-          {/* Active Mission Panel (opacity: 1 always, crisp slide transition) */}
+          {/* Active Mission Panel */}
           <motion.div
             key={activeMission.id}
             initial={shouldReduceMotion ? false : { x: 18 }}
@@ -491,37 +435,26 @@ export default function DefencePage({ onOpenShowcase }) {
                 </div>
               </div>
 
-              {activeMissionDrone && (
-                <div className="lg:col-span-6 rounded-2xl border border-white/10 bg-[#050b14] p-6">
-                  <DroneRender product={activeMissionDrone} className="max-h-64 w-full object-contain" />
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                    <div>
-                      <span className="font-mono text-[10px] uppercase text-[#94a3b8] block">
-                        Primary Platform
-                      </span>
-                      <span className="font-display text-lg font-bold text-[#f1f5f9]">
-                        {activeMissionDrone.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenShowcase?.(activeMissionDrone.id)}
-                        className="btn-mission-ghost min-h-[44px]"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#60a5fa]" />
-                        <span>3D View</span>
-                      </button>
-                      <Link
-                        to={`/contact?type=rfp&product=${activeMissionDrone.id}`}
-                        className="btn-mission-primary min-h-[44px]"
-                      >
-                        <span>Enquire</span>
-                      </Link>
-                    </div>
-                  </div>
+              <div className="lg:col-span-6 rounded-2xl border border-[#60a5fa]/25 bg-[#050b14] p-6">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#60a5fa]">
+                  MISSION CONSULTATION
+                </span>
+                <h4 className="mt-2 font-display text-xl font-bold text-[#f1f5f9]">
+                  Request a tailored non-weaponized ISR brief
+                </h4>
+                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#94a3b8]">
+                  Share your operational requirements and our team will respond with suitable platform options, configuration details, and documentation.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <Link to={`/contact?type=rfp&mission=${activeMission.id}`} className="btn-mission-primary min-h-[44px]">
+                    <FileText className="h-4 w-4" />
+                    <span>Enquire About This Mission</span>
+                  </Link>
+                  <Link to="/products" className="btn-mission-ghost min-h-[44px]">
+                    <span>Browse Listed Systems</span>
+                  </Link>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Staggered Capabilities */}
@@ -581,96 +514,11 @@ export default function DefencePage({ onOpenShowcase }) {
                 );
               })()}
             </div>
-
-            {/* Matched Hardware Bundle Cards */}
-            <div className="border-t border-white/10 pt-8 space-y-5">
-              <h4 className="font-display text-2xl font-bold text-[#f1f5f9]">
-                Matched Systems for {activeMission.title}
-              </h4>
-
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  { role: 'UAV DRONE', id: activeMission.matchedIds.drone },
-                  { role: 'REMOTE CONTROLLER', id: activeMission.matchedIds.controller },
-                  { role: 'GROUND CONTROL STATION', id: activeMission.matchedIds.gcs },
-                  { role: 'DATALINK / AVIONICS', id: activeMission.matchedIds.avionics },
-                ].map(({ role, id }) => {
-                  const product = PRODUCTS.find((p) => p.id === id);
-                  if (!product) return null;
-                  const isSaved = wishlist.includes(product.id);
-
-                  return (
-                    <Tilt key={product.id} className="rounded-2xl">
-                      <div className="flex h-full flex-col justify-between rounded-2xl border border-white/10 bg-[#050b14]/80 p-5 hover:border-[#60a5fa]/50 transition">
-                        <div>
-                          <div className="flex items-center justify-between mb-3">
-                            <span className="rounded-full border border-[#60a5fa]/35 bg-[#60a5fa]/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#60a5fa]">
-                              {role}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => toggleWishlist(product.id)}
-                              aria-label="Save to Wishlist"
-                              className={`flex h-9 w-9 items-center justify-center rounded-full border transition ${
-                                isSaved
-                                  ? 'border-[#f87171]/60 bg-[#f87171]/15 text-[#f87171]'
-                                  : 'border-white/10 bg-white/5 text-[#94a3b8] hover:text-[#f87171]'
-                              }`}
-                            >
-                              <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                            </button>
-                          </div>
-
-                          <div
-                            onClick={() => onOpenShowcase?.(product.id)}
-                            className="relative aspect-[16/10] overflow-hidden rounded-xl bg-[#08121f] p-3 flex items-center justify-center cursor-pointer border border-white/10"
-                          >
-                            <DroneRender product={product} className="max-h-28 w-full object-contain" />
-                          </div>
-
-                          <h5 className="mt-3 font-display text-base font-bold text-[#f1f5f9] line-clamp-1">
-                            <Link to={`/product/${product.id}`} className="hover:text-[#60a5fa] transition">
-                              {product.name}
-                            </Link>
-                          </h5>
-                          <p className="mt-1 text-xs text-[#94a3b8] line-clamp-2">
-                            {product.description}
-                          </p>
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                          <span className="font-display text-sm font-bold text-[#f1f5f9]">
-                            {formatPrice(product.price)}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                addToCart(product.id, product.colors?.[0]?.name || 'Standard')
-                              }
-                              className="rounded-lg bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-[#031018] hover:bg-cyan-300 transition"
-                            >
-                              + Cart
-                            </button>
-                            <Link
-                              to={`/contact?type=order&product=${product.id}`}
-                              className="rounded-lg border border-white/15 px-2.5 py-1.5 font-mono text-[11px] text-[#60a5fa] hover:border-[#60a5fa]"
-                            >
-                              Enquire
-                            </Link>
-                          </div>
-                        </div>
-                      </div>
-                    </Tilt>
-                  );
-                })}
-              </div>
-            </div>
           </motion.div>
         </div>
       </section>
 
-      {/* 3. INTERACTIVE EO/IR SENSOR SIMULATOR (Zero purple/pink!) */}
+      {/* 3. INTERACTIVE EO/IR SENSOR SIMULATOR */}
       <section className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
         <Reveal direction="up">
           <div className="rounded-3xl border border-[#60a5fa]/30 bg-[#0b1a2c] p-6 sm:p-10 shadow-2xl">
@@ -755,7 +603,7 @@ export default function DefencePage({ onOpenShowcase }) {
         </Reveal>
       </section>
 
-      {/* 4. DEFENCE HARDWARE CATALOGUE */}
+      {/* 4. DEFENCE HARDWARE CATALOGUE (visible-only; tidy empty state) */}
       <section id="catalogue-section" className="mx-auto max-w-7xl px-5 py-12 sm:px-8 border-t border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
@@ -767,111 +615,30 @@ export default function DefencePage({ onOpenShowcase }) {
             </h3>
           </div>
           <span className="text-xs font-mono text-[#94a3b8]">
-            Showing {filteredProducts.length} certified platforms
+            Published listings
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4">
-          {SUB_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedSubCat(cat)}
-              className={`min-h-[44px] whitespace-nowrap rounded-full px-5 py-2 text-xs font-semibold uppercase tracking-wider transition ${
-                selectedSubCat === cat
-                  ? 'bg-[#60a5fa] text-[#031018] font-bold'
-                  : 'border border-white/15 bg-[#0b1a2c] text-[#94a3b8] hover:text-white'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-8 sm:grid-cols-2 mt-6">
-          {filteredProducts.map((product, idx) => {
-            const isSaved = wishlist.includes(product.id);
-            return (
-              <Reveal key={product.id} direction={idx % 2 === 0 ? 'left' : 'right'}>
-                <Tilt className="h-full rounded-3xl">
-                  <article className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-[#0b1a2c] p-6 sm:p-8 hover:border-[#60a5fa]/70 transition">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full border border-[#60a5fa]/40 bg-[#050b14] px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-[#60a5fa]">
-                          {product.subCategory}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => toggleWishlist(product.id)}
-                          aria-label="Save to Wishlist"
-                          className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
-                            isSaved
-                              ? 'border-[#f87171]/60 bg-[#f87171]/15 text-[#f87171]'
-                              : 'border-white/10 bg-[#050b14] text-[#94a3b8] hover:text-[#f87171]'
-                          }`}
-                        >
-                          <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-
-                      <div
-                        onClick={() => onOpenShowcase?.(product.id)}
-                        className="relative my-6 aspect-[16/10] overflow-hidden rounded-2xl bg-[#050b14] p-4 cursor-pointer flex items-center justify-center border border-white/10"
-                      >
-                        <DroneRender product={product} className="h-full w-full max-h-56" />
-                      </div>
-
-                      <h3 className="font-display text-2xl font-bold text-[#f1f5f9]">
-                        <Link to={`/product/${product.id}`} className="hover:text-[#60a5fa] transition">
-                          {product.name}
-                        </Link>
-                      </h3>
-                      <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#94a3b8] line-clamp-2">
-                        {product.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                      <span className="font-display text-2xl font-bold text-[#f1f5f9]">
-                        {formatPrice(product.price)}
-                      </span>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addToCart(product.id, product.colors?.[0]?.name || 'Standard')
-                          }
-                          className="btn-mission-primary min-h-[44px]"
-                        >
-                          <ShoppingBag className="h-4 w-4" />
-                          <span>Add to Cart</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQuoteProduct(product)}
-                          className="btn-mission-ghost min-h-[44px]"
-                        >
-                          <FileText className="h-4 w-4 text-[#60a5fa]" />
-                          <span>Quote</span>
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                </Tilt>
-              </Reveal>
-            );
-          })}
-        </div>
+        <Reveal direction="up">
+          <div className="rounded-3xl border border-white/10 bg-[#0b1a2c] p-10 text-center">
+            <p className="font-display text-xl font-bold text-[#f1f5f9]">
+              No published defence platforms are listed yet.
+            </p>
+            <p className="mt-2 text-sm text-[#94a3b8]">
+              Contact the team for current availability and mission-specific options.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/contact?type=rfp" className="btn-mission-primary min-h-[44px]">
+                <Radio className="h-4 w-4" />
+                <span>Request Details</span>
+              </Link>
+              <Link to="/products" className="btn-mission-ghost min-h-[44px]">
+                <span>View Listed Systems</span>
+              </Link>
+            </div>
+          </div>
+        </Reveal>
       </section>
-
-      {quoteProduct && (
-        <QuoteModal
-          product={quoteProduct}
-          open={Boolean(quoteProduct)}
-          onClose={() => setQuoteProduct(null)}
-        />
-      )}
 
       <Footer />
     </div>

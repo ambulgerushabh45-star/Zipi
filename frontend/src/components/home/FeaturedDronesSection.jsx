@@ -1,17 +1,21 @@
 import { motion } from 'framer-motion';
-import { Eye, ShoppingBag, Battery, Gauge, ArrowRight, Scale } from 'lucide-react';
+import { Eye, FileText, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '@/data/products';
 import { formatPrice } from '@/lib/format';
-import { useShop } from '@/hooks/useShop';
 import { Reveal, Tilt } from '@/components/motion';
 import ProductCardImage from '@/components/product/ProductCardImage';
+import { getCardBadge, getProductCardImage, SPOTLIGHT_PRODUCT_IDS } from '@/lib/productMeta';
 
-const DRONE_IDS = ['recon-raven', 'terra-spray-x40'];
+// The two spotlight products live in the Spotlight section above, so the
+// featured row skips them and shows at most four cards.
+const SPOTLIGHT_IDS = new Set(SPOTLIGHT_PRODUCT_IDS);
 
-export default function FeaturedDronesSection({ onOpenShowcase }) {
-  const { cart = [], addToCart, compare = [], toggleCompare } = useShop();
-  const drones = DRONE_IDS.map((id) => PRODUCTS.find((p) => p.id === id)).filter(Boolean);
+export default function FeaturedDronesSection() {
+  const allDrones = PRODUCTS.filter(
+    (p) => p.hardwareType === 'drone' && !SPOTLIGHT_IDS.has(p.id)
+  );
+  const drones = allDrones.slice(0, 4);
 
   return (
     <section id="featured-drones" className="relative scroll-mt-20 border-t border-[#AAB7C6]/20 bg-[#F5F8FC] py-24 px-5 sm:px-8 text-[#111827]">
@@ -21,13 +25,13 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#00C8E8]/40 bg-[#00C8E8]/10 px-3.5 py-1 text-xs font-mono font-bold uppercase tracking-widest text-[#0092ab]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#00C8E8] animate-pulse" />
-              <span>AIRFRAME DIVISION // CERTIFIED FLEET</span>
+              <span>AIRFRAME DIVISION // AVAILABLE FLEET</span>
             </div>
             <h2 className="mt-3 font-display text-3xl sm:text-5xl font-extrabold text-[#111827] tracking-tight">
               Featured UAV Drone Platforms
             </h2>
             <p className="mt-2 text-sm sm:text-base text-[#64748B] max-w-xl">
-              High-endurance multirotor platforms engineered for non-weaponized tactical ISR observation, infrastructure survey, and high-capacity precision spraying.
+              Explore the drone platforms currently published in the ZIPI catalog. Full specifications and availability are confirmed on enquiry.
             </p>
           </div>
 
@@ -35,15 +39,16 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
             to="/products?category=uav-drones"
             className="inline-flex items-center gap-2 font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-[#0284c7] hover:text-[#00C8E8] transition"
           >
-            <span>Explore All Drones ({PRODUCTS.filter(p => p.hardwareType === 'drone').length})</span>
+            <span>Explore All Drones ({allDrones.length})</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Reveal>
 
-        {/* 4 Drone Cards Grid */}
+        {/* Drone Cards Grid */}
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {drones.map((drone, idx) => {
-            const alreadyInCart = Array.isArray(cart) && cart.some((i) => i.productId === drone.id);
+            const features = drone.features || [];
+            const badge = getCardBadge(drone);
             return (
               <Reveal key={drone.id} direction={idx % 2 === 0 ? 'left' : 'right'} delay={idx * 0.05}>
                 <Tilt className="h-full rounded-3xl">
@@ -51,15 +56,17 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
                     <div>
                       {/* Top Badges */}
                       <div className="flex items-center justify-between mb-4">
-                        <span className="rounded-full border border-[#00C8E8]/40 bg-[#00C8E8]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0092ab]">
-                          {drone.badge || 'Certified'}
-                        </span>
-                        <span className="font-mono text-sm font-bold text-[#111827]">
-                          {formatPrice(drone.price)}
+                        {badge && (
+                          <span className="rounded-full border border-[#00C8E8]/40 bg-[#00C8E8]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0092ab]">
+                            {badge}
+                          </span>
+                        )}
+                        <span className="ml-auto font-mono text-sm font-bold text-[#111827]">
+                          {formatPrice(drone.price, drone.currency)}
                         </span>
                       </div>
 
-                      {/* Large Product Render */}
+                      {/* Product Image */}
                       <motion.div
                         layoutId={`featured-drone-${drone.id}`}
                         className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#080F1B] p-1 flex items-center justify-center mb-5 border border-[#AAB7C6]/20"
@@ -71,34 +78,25 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
                           className="flex h-full w-full items-center justify-center"
                         >
                           <ProductCardImage
-                            src={drone.image}
-                            alt={drone.name}
+                            src={getProductCardImage(drone)}
+                            alt={drone.imageAlt || drone.name}
                             className="filter drop-shadow-xl transition-transform duration-500 group-hover:scale-105"
                           />
                         </Link>
-                        {/* Spec-chip overlay on hover */}
-                        <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex flex-wrap gap-1.5 opacity-0 -translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0">
-                          {drone.specs?.flightTime && (
-                            <span className="rounded-md border border-[#00C8E8]/40 bg-[#080F1B]/90 px-2 py-0.5 font-mono text-[9px] font-bold text-[#00C8E8] backdrop-blur">
-                              {drone.specs.flightTime}
-                            </span>
-                          )}
-                          {drone.specs?.range && (
-                            <span className="rounded-md border border-white/15 bg-[#080F1B]/90 px-2 py-0.5 font-mono text-[9px] text-[#F5F8FC] backdrop-blur">
-                              {drone.specs.range}
-                            </span>
-                          )}
-                        </div>
-                        {onOpenShowcase && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenShowcase(drone.id)}
-                            className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-black/60 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white backdrop-blur transition hover:border-[#00C8E8] hover:text-[#00C8E8]"
-                            title="Open 360 Turntable"
-                          >
-                            <Eye className="h-3 w-3 text-[#00C8E8]" />
-                            <span>3D 360°</span>
-                          </button>
+                        {features.length > 0 && (
+                          <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex flex-wrap gap-1.5 opacity-0 -translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0">
+                            {features.slice(0, 3).map((feature) => {
+                              const title = typeof feature === 'string' ? feature : feature.title;
+                              return (
+                                <span
+                                  key={title}
+                                  className="rounded-md border border-[#00C8E8]/40 bg-[#080F1B]/90 px-2 py-0.5 font-mono text-[9px] font-bold text-[#00C8E8] backdrop-blur"
+                                >
+                                  {title}
+                                </span>
+                              );
+                            })}
+                          </div>
                         )}
                       </motion.div>
 
@@ -110,21 +108,27 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
                         {drone.tagline || drone.description}
                       </p>
 
-                      {/* Specs */}
-                      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#F1F5F9] pt-3 text-[11px] font-mono">
-                        {drone.specs?.flightTime && (
-                          <div className="flex items-center gap-1 text-[#64748B]">
-                            <Battery className="h-3 w-3 text-[#0092ab]" />
-                            <span>{drone.specs.flightTime}</span>
+                      {/* Visible parts */}
+                      {features.length > 0 && (
+                        <div className="mt-4 border-t border-[#F1F5F9] pt-3">
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0092ab]">
+                            Visible parts
+                          </span>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {features.slice(0, 4).map((feature) => {
+                              const title = typeof feature === 'string' ? feature : feature.title;
+                              return (
+                                <span
+                                  key={title}
+                                  className="rounded-md border border-[#AAB7C6]/30 bg-[#F8FAFC] px-2 py-0.5 font-mono text-[9px] text-[#475569]"
+                                >
+                                  {title}
+                                </span>
+                              );
+                            })}
                           </div>
-                        )}
-                        {drone.specs?.range && (
-                          <div className="flex items-center gap-1 text-[#64748B]">
-                            <Gauge className="h-3 w-3 text-[#0092ab]" />
-                            <span>{drone.specs.range}</span>
-                          </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Footer Actions */}
@@ -132,40 +136,18 @@ export default function FeaturedDronesSection({ onOpenShowcase }) {
                       <Link
                         to={`/product/${drone.id}`}
                         state={{ sharedLayoutId: `featured-drone-${drone.id}` }}
-                        className="font-mono text-xs font-bold uppercase tracking-wider text-[#0284c7] hover:text-[#00C8E8] transition-colors"
+                        className="inline-flex min-h-[40px] items-center gap-1 font-mono text-xs font-bold uppercase tracking-wider text-[#0284c7] hover:text-[#00C8E8] transition-colors"
                       >
-                        Details &rarr;
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Details</span>
                       </Link>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleCompare(drone.id)}
-                          aria-pressed={compare.includes(drone.id)}
-                          aria-label={compare.includes(drone.id) ? `Remove ${drone.name} from compare` : `Compare ${drone.name}`}
-                          title={compare.includes(drone.id) ? 'Remove from compare' : 'Add to compare'}
-                          className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                            compare.includes(drone.id)
-                              ? 'border-[#00C8E8] bg-[#00C8E8]/15 text-[#0092ab]'
-                              : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#00C8E8] hover:text-[#0092ab]'
-                          }`}
-                        >
-                          <Scale className="h-3.5 w-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => addToCart(drone.id, drone.colors?.[0]?.name || 'Tactical Black')}
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-                            alreadyInCart
-                              ? 'border border-emerald-500/40 bg-emerald-50 text-emerald-700'
-                              : 'bg-[#101B2B] text-white hover:bg-[#00C8E8] hover:text-[#080F1B] active:scale-95'
-                          }`}
-                        >
-                          <ShoppingBag className="h-3.5 w-3.5" />
-                          <span>{alreadyInCart ? 'In Fleet' : 'Add to Cart'}</span>
-                        </button>
-                      </div>
+                      <Link
+                        to={`/contact?type=order&product=${encodeURIComponent(drone.id)}`}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#101B2B] px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider text-white transition-all duration-200 hover:bg-[#00C8E8] hover:text-[#080F1B] active:scale-95"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Send Enquiry</span>
+                      </Link>
                     </div>
                   </div>
                 </Tilt>

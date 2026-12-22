@@ -13,15 +13,25 @@ function loadState() {
             return EMPTY;
         const parsed = JSON.parse(raw);
         const cart = Array.isArray(parsed.cart)
-            ? parsed.cart.filter((item) => isKnownProduct(item?.productId) &&
-                typeof item.color === 'string' &&
-                Number.isInteger(item.quantity) &&
-                item.quantity > 0 &&
-                item.quantity <= MAX_QTY)
+            ? parsed.cart.filter((item) => {
+                if (!isKnownProduct(item?.productId)) return false;
+                const product = getProduct(item.productId);
+                return Boolean(product) &&
+                    !product.enquiryOnly &&
+                    typeof item.color === 'string' &&
+                    Number.isInteger(item.quantity) &&
+                    item.quantity > 0 &&
+                    item.quantity <= MAX_QTY;
+            })
             : [];
         const wishlist = Array.isArray(parsed.wishlist) ? parsed.wishlist.filter(isKnownProduct) : [];
         const compare = Array.isArray(parsed.compare)
-            ? parsed.compare.filter(isKnownProduct).slice(0, MAX_COMPARE)
+            ? parsed.compare
+                .filter((id) => {
+                    if (!isKnownProduct(id)) return false;
+                    return !getProduct(id)?.enquiryOnly;
+                })
+                .slice(0, MAX_COMPARE)
             : [];
         return { cart, wishlist: [...new Set(wishlist)], compare: [...new Set(compare)] };
     }
@@ -54,6 +64,10 @@ export function ShopProvider({ children }) {
         const product = getProduct(productId);
         if (!product)
             return;
+        if (product.enquiryOnly) {
+            notify(`${product.name} is enquiry-only. Please send an enquiry instead.`, 'info');
+            return;
+        }
         setPersisted((prev) => {
             const existing = prev.cart.find((i) => i.productId === productId && i.color === color);
             const cart = existing
@@ -103,6 +117,10 @@ export function ShopProvider({ children }) {
             removeFromCompare(productId);
             notify(`${product.name} removed from comparison`, 'info');
             return true;
+        }
+        if (product.enquiryOnly) {
+            notify(`${product.name} is enquiry-only and cannot be added to comparison.`, 'info');
+            return false;
         }
         if (persisted.compare.length >= MAX_COMPARE) {
             notify(`You can compare up to ${MAX_COMPARE} drones. Remove one first.`, 'error');

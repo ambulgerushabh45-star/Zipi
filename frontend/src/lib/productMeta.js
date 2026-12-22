@@ -36,6 +36,73 @@ function formatSpecKeyFallback(key) {
 }
 
 /**
+ * Counts spec fields whose value is still the explicit "To be confirmed" placeholder.
+ */
+export function countUnconfirmedSpecs(specs = {}) {
+  return Object.values(specs || {}).filter(
+    (value) => String(value ?? '').trim().toLowerCase() === 'to be confirmed'
+  ).length;
+}
+
+/**
+ * The Nano drone's photo path. It belongs to the Nano only: products that
+ * carry it as a stand-in have no photo of their own and get the neutral
+ * placeholder instead of another product's image.
+ */
+const NANO_PHOTO = '/images/products/compact-fpv/front.webp';
+
+/**
+ * Primary image for every card surface (home rows, listing, search, related,
+ * wishlist, cart, compare): the product's own first view, else its own first
+ * `images` entry, else its own `image`. Returns null when the product has no
+ * photo of its own so the caller renders the neutral placeholder.
+ */
+export function getProductCardImage(product) {
+  if (!product) return null;
+  const views = Array.isArray(product.views)
+    ? product.views.filter((view) => view && typeof view.src === 'string' && view.src.trim())
+    : [];
+  const images = Array.isArray(product.images)
+    ? product.images.filter((src) => typeof src === 'string' && src.trim())
+    : [];
+  const ownImage = typeof product.image === 'string' ? product.image.trim() : '';
+  const resolved =
+    views.length > 0 ? views[0].src : images.length > 0 ? images[0] : ownImage;
+  if (!resolved) return null;
+  if (resolved === NANO_PHOTO && product.id !== 'compact-fpv') return null;
+  return resolved;
+}
+
+/**
+ * Products promoted in the home Spotlight section; the featured drone row
+ * excludes them so they are not shown twice.
+ */
+export const SPOTLIGHT_PRODUCT_IDS = ['compact-fpv', 'zipi-controller'];
+
+/**
+ * Badge a card may show. Claims the catalog must never make are filtered at
+ * render time (data untouched): CERTIFIED, BEST SELLER, MILITARY-GRADE,
+ * INDUSTRIAL-GRADE, ENTERPRISE. Every other badge stays.
+ */
+const BLOCKED_BADGES = ['certified', 'bestseller', 'militarygrade', 'industrialgrade', 'enterprise'];
+
+export function getCardBadge(product) {
+  const badge = product?.badge;
+  if (typeof badge !== 'string' || !badge.trim()) return null;
+  const normalized = badge.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (BLOCKED_BADGES.some((blocked) => normalized.includes(blocked))) return null;
+  return badge.trim();
+}
+
+/**
+ * Products with 4+ unconfirmed fields show one request card instead of a grid
+ * of placeholder boxes. Products with real specs keep the standard grid.
+ */
+export function shouldRequestSpecSheet(specs = {}) {
+  return countUnconfirmedSpecs(specs) >= 4;
+}
+
+/**
  * Groups product.specs into labeled engineering sections with units,
  * strictly using values already present in product.specs.
  */
@@ -63,8 +130,17 @@ export function getGroupedSpecs(specs = {}) {
 }
 
 /**
- * Generates interactive image hotspots populated solely from real product.specs
- * and showcaseFeatures data (no invented numbers).
+ * Returns only confirmed spec values (drops empty and "To be confirmed" placeholders).
+ */
+function confirmedValues(values = []) {
+  return values
+    .map((value) => (value === undefined || value === null ? '' : String(value).trim()))
+    .filter((value) => value !== '' && value.toLowerCase() !== 'to be confirmed');
+}
+
+/**
+ * Generates interactive image hotspots populated solely from confirmed
+ * product.specs and showcaseFeatures data (no invented numbers or placeholders).
  */
 export function getProductHotspots(product) {
   if (!product) return [];
@@ -73,32 +149,35 @@ export function getProductHotspots(product) {
 
   if (!isDrone) {
     const spots = [];
-    if (specs.display || specs.screenSize) {
+    const display = confirmedValues([specs.display, specs.screenSize]);
+    if (display.length) {
       spots.push({
         id: 'display',
         label: 'Display',
         tag: 'OPTICAL CONSOLE',
-        value: specs.display || specs.screenSize,
+        value: display.join(' • '),
         top: '44%',
         left: '50%',
       });
     }
-    if (specs.frequency || specs.transmissionRange || specs.dataRate) {
+    const antenna = confirmedValues([specs.transmissionRange, specs.frequency, specs.dataRate]);
+    if (antenna.length) {
       spots.push({
         id: 'antenna',
         label: 'Antenna / RF',
         tag: 'DATALINK',
-        value: [specs.transmissionRange, specs.frequency, specs.dataRate].filter(Boolean).join(' • '),
+        value: antenna.join(' • '),
         top: '18%',
         left: '66%',
       });
     }
-    if (specs.batteryLife || specs.powerInput) {
+    const battery = confirmedValues([specs.batteryLife, specs.powerInput]);
+    if (battery.length) {
       spots.push({
         id: 'battery',
         label: 'Battery / Power',
         tag: 'POWER SYSTEM',
-        value: specs.batteryLife || specs.powerInput,
+        value: battery.join(' • '),
         top: '74%',
         left: '34%',
       });
@@ -106,54 +185,78 @@ export function getProductHotspots(product) {
     return spots;
   }
 
-  return [
-    {
+  const spots = [];
+
+  const camera = confirmedValues([specs.camera]);
+  if (camera.length) {
+    spots.push({
       id: 'camera',
       label: 'Camera',
       tag: 'PAYLOAD OPTICS',
-      value: specs.camera || 'Optical sensor module',
+      value: camera.join(' • '),
       top: '64%',
       left: '48%',
-    },
-    {
+    });
+  }
+
+  const gimbal = confirmedValues([
+    product.showcaseFeatures?.stabilization?.shortDesc,
+    specs.payloadCapacity ? `Payload rated: ${specs.payloadCapacity}` : null,
+  ]);
+  if (gimbal.length) {
+    spots.push({
       id: 'gimbal',
       label: 'Gimbal',
       tag: 'STABILIZATION',
-      value:
-        product.showcaseFeatures?.stabilization?.shortDesc ||
-        (specs.payloadCapacity ? `Payload rated: ${specs.payloadCapacity}` : 'Stabilized payload mount'),
+      value: gimbal.join(' • '),
       top: '56%',
       left: '37%',
-    },
-    {
+    });
+  }
+
+  const battery = confirmedValues([
+    specs.battery,
+    confirmedValues([specs.flightTime]).length ? `Endurance: ${specs.flightTime}` : null,
+  ]);
+  if (battery.length) {
+    spots.push({
       id: 'battery',
       label: 'Battery',
       tag: 'POWER BAY',
-      value: [specs.battery, specs.flightTime ? `Endurance: ${specs.flightTime}` : null]
-        .filter(Boolean)
-        .join(' • '),
+      value: battery.join(' • '),
       top: '44%',
       left: '55%',
-    },
-    {
+    });
+  }
+
+  const rotors = confirmedValues([
+    confirmedValues([specs.maxSpeed]).length ? `Max ${specs.maxSpeed}` : null,
+    specs.windResistance,
+  ]);
+  if (rotors.length) {
+    spots.push({
       id: 'rotors',
       label: 'Rotors',
       tag: 'PROPULSION',
-      value: [specs.maxSpeed ? `Max ${specs.maxSpeed}` : null, specs.windResistance]
-        .filter(Boolean)
-        .join(' • ') || 'Multirotor propulsion',
+      value: rotors.join(' • '),
       top: '27%',
       left: '74%',
-    },
-    {
+    });
+  }
+
+  const antenna = confirmedValues([specs.range, specs.encryption]);
+  if (antenna.length) {
+    spots.push({
       id: 'antenna',
       label: 'Antenna',
       tag: 'C2 LINK',
-      value: [specs.range, specs.encryption].filter(Boolean).join(' • ') || 'Telemetry link',
+      value: antenna.join(' • '),
       top: '22%',
       left: '28%',
-    },
-  ];
+    });
+  }
+
+  return spots;
 }
 
 export function parseNumericMetric(raw) {
@@ -176,4 +279,23 @@ export function parseNumericMetric(raw) {
 
 export function getRangeValueKm(product) {
   return parseNumericMetric(product?.specs?.range || product?.specs?.transmissionRange || '') ?? 0;
+}
+
+/**
+ * Returns an array of products that are not hidden.
+ * Excludes products with hidden: true.
+ * The compact-fpv drone and zipi-controller are always visible.
+ */
+export function getVisibleProducts(products) {
+  if (!products) return [];
+  return products.filter(
+    (product) => {
+      const isCompactFpv = product.id === 'compact-fpv';
+      const isZipiController = product.id === 'zipi-controller';
+      // Always show compact-fpv and zipi-controller
+      if (isCompactFpv || isZipiController) return true;
+      // Hide all other products with hidden: true
+      return !product.hidden;
+    }
+  );
 }

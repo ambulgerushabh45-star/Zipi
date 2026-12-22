@@ -168,6 +168,13 @@ export default function DroneRender({
     ? 'drop-shadow-[0_20px_50px_rgba(16,185,129,0.35)] drop-shadow-[0_0_20px_rgba(16,185,129,0.25)]'
     : 'drop-shadow-[0_25px_60px_rgba(0,229,255,0.4)] drop-shadow-[0_0_20px_rgba(0,229,255,0.25)]';
 
+  // Telemetry items whose value is still the "To be confirmed" placeholder are
+  // dropped so the HUD never shows an unconfirmed figure.
+  const telemetryItems = [
+    { label: 'ID', value: product.id.toUpperCase() },
+    { label: 'PAYLOAD', value: product.specs.payloadCapacity || product.specs.weight || 'Integrated' },
+  ].filter((item) => item.value !== 'To be confirmed');
+
   return (
     <div className={`relative flex flex-col items-center justify-center select-none ${className}`}>
       {/* Tactical Radar Scope Background Ring */}
@@ -192,7 +199,7 @@ export default function DroneRender({
         />
 
         {/* Selected color swatch indicator pill */}
-        {selectedColor && (
+        {selectedColor && product.colors?.length > 0 && (
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-white/20 bg-neutral-950/80 px-3 py-1 text-[10px] font-mono text-white/80 backdrop-blur">
             <span className="h-2 w-2 rounded-full border border-white/40" style={{ backgroundColor: selectedColor }} />
             <span>FINISH: {product.colors.find((c) => c.hex === selectedColor)?.name || 'Custom'}</span>
@@ -210,10 +217,12 @@ export default function DroneRender({
           <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
           {isDefence ? 'DEFENCE ISR' : isAgri ? 'PRECISION AGRI' : 'AUTONOMOUS FLEET'}
         </span>
-        <span>{'//'}</span>
-        <span>ID: {product.id.toUpperCase()}</span>
-        <span>{'//'}</span>
-        <span>PAYLOAD: {product.specs.payloadCapacity || product.specs.weight || 'Integrated'}</span>
+        {telemetryItems.map((item) => (
+          <React.Fragment key={item.label}>
+            <span>{'//'}</span>
+            <span>{item.label}: {item.value}</span>
+          </React.Fragment>
+        ))}
       </div>
     </div>
   );

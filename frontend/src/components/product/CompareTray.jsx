@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, PRODUCTS } from '@/data/products';
 import { useShop } from '@/hooks/useShop';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { formatPrice } from '@/lib/format';
-import { parseNumericMetric } from '@/lib/productMeta';
+import { getProductCardImage, parseNumericMetric } from '@/lib/productMeta';
 import ProductCardImage from './ProductCardImage';
 
 const COMPARE_ROWS = [
@@ -20,8 +20,11 @@ const COMPARE_ROWS = [
   {
     key: 'rating',
     label: 'Operator Rating',
-    getValue: (p) => `${p.rating.toFixed(2)} ★ (${p.reviewCount})`,
-    getScore: (p) => p.rating,
+    getValue: (p) =>
+      Number.isFinite(p.rating)
+        ? `${p.rating.toFixed(2)} ★ (${p.reviewCount})`
+        : 'To be confirmed',
+    getScore: (p) => (Number.isFinite(p.rating) ? p.rating : null),
     mode: 'max',
   },
   {
@@ -141,7 +144,7 @@ export default function CompareTray() {
                     className="flex min-w-0 max-w-full items-center gap-2 rounded-full border border-white/15 bg-[#101B2B] pl-1.5 pr-2 py-1 text-xs text-[#F5F8FC]"
                   >
                     <span className="relative block h-5 w-5 overflow-hidden rounded-full bg-[#080F1B]">
-                      <ProductCardImage src={p.image} alt="" compact />
+                      <ProductCardImage src={getProductCardImage(p)} alt="" compact />
                     </span>
                     <span className="min-w-0 max-w-[130px] truncate font-semibold">{p.name}</span>
                     <button
@@ -226,7 +229,7 @@ export default function CompareTray() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <span className="relative block h-10 w-10 overflow-hidden rounded-lg border border-white/10 bg-[#101B2B]">
-                                <ProductCardImage src={p.image} alt={p.imageAlt || p.name} compact />
+                                <ProductCardImage src={getProductCardImage(p)} alt={p.imageAlt || p.name} compact />
                               </span>
                               <div>
                                 <Link
@@ -291,17 +294,28 @@ export default function CompareTray() {
                       {comparedProducts.map((p) => (
                         <td key={p.id} className="py-4 px-4">
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                addToCart(p.id, p.colors?.[0]?.name || 'Standard', 1);
-                                setModalOpen(false);
-                              }}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#00C8E8] px-3.5 py-1.5 text-[11px] font-extrabold uppercase text-[#080F1B] hover:brightness-110 transition"
-                            >
-                              <ShoppingBag className="h-3 w-3" />
-                              Add
-                            </button>
+                            {p.enquiryOnly ? (
+                              <Link
+                                to={`/contact?type=order&product=${p.id}`}
+                                onClick={() => setModalOpen(false)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#00C8E8]/60 bg-[#00C8E8]/15 px-3.5 py-1.5 text-[11px] font-bold uppercase text-[#00C8E8] hover:bg-[#00C8E8] hover:text-[#080F1B] transition"
+                              >
+                                <ShoppingBag className="h-3 w-3" />
+                                Send Enquiry
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  addToCart(p.id, p.colors?.[0]?.name || 'Standard', 1);
+                                  setModalOpen(false);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#00C8E8] px-3.5 py-1.5 text-[11px] font-extrabold uppercase text-[#080F1B] hover:brightness-110 transition"
+                              >
+                                <ShoppingBag className="h-3 w-3" />
+                                Add
+                              </button>
+                            )}
                             <Link
                               to={`/product/${p.id}`}
                               onClick={() => setModalOpen(false)}

@@ -4,6 +4,8 @@ import { Camera, Compass, ShieldCheck, Radio, X, ShoppingBag, Zap, Sliders, Chev
 import { useNavigate } from 'react-router-dom';
 import { PRODUCTS, getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
+import { shouldRequestSpecSheet } from '@/lib/productMeta';
+import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 import { useShop } from '@/hooks/useShop';
 import DroneRender from './DroneRender';
 
@@ -702,21 +704,27 @@ export default function CinematicShowcase({ productId = 'recon-raven', initialPr
                 <p className="text-sm text-white/70 leading-relaxed">{product.description}</p>
 
                 <h4 className="text-xs uppercase tracking-widest text-white/40 pt-2">Full Specifications</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  {Object.entries(product.specs).map(([key, value]) => (
-                    <div key={key} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-white/50">
-                        {key.replace(/([A-Z])/g, ' $1')}
-                      </p>
-                      <p className="font-semibold text-white mt-0.5">{value}</p>
+                {shouldRequestSpecSheet(product.specs) ? (
+                  <RequestSpecSheetCard product={product} />
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      {Object.entries(product.specs || {}).map(([key, value]) => (
+                        <div key={key} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                          <p className="text-[10px] uppercase tracking-wider text-white/50">
+                            {key.replace(/([A-Z])/g, ' $1')}
+                          </p>
+                          <p className="font-semibold text-white mt-0.5">{value}</p>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
 
-                {/* Animated Numeric Specs Counter */}
-                <Suspense fallback={null}>
-                  <SpecsCounter specs={product.specs} className="mt-4" />
-                </Suspense>
+                    {/* Animated Numeric Specs Counter */}
+                    <Suspense fallback={null}>
+                      <SpecsCounter specs={product.specs} className="mt-4" />
+                    </Suspense>
+                  </>
+                )}
 
                 <h4 className="text-xs uppercase tracking-widest text-white/40 pt-3">Key Highlights</h4>
                 <ul className="space-y-1.5 text-sm text-white/80">

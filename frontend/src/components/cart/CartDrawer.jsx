@@ -7,6 +7,7 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { getProduct, CATEGORY_LABELS } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import ProductCardImage from '@/components/product/ProductCardImage';
+import { getProductCardImage } from '@/lib/productMeta';
 
 export default function CartDrawer({ open, onClose }) {
     const { cart, cartTotal, updateQuantity, removeFromCart } = useShop();
@@ -70,7 +71,7 @@ export default function CartDrawer({ open, onClose }) {
                         return null;
                     return (<motion.li key={`${item.productId}-${item.color}`} layout={!prefersReducedMotion} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }} transition={{ duration: 0.22 }} className="flex gap-4 rounded-2xl border border-white/10 bg-[#0b1a2c] p-3.5 transition-colors hover:border-cyan-400/30">
                           <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#050b14]">
-                            <ProductCardImage src={product.image} alt={product.imageAlt || product.name} />
+                            <ProductCardImage src={getProductCardImage(product)} alt={product.imageAlt || product.name} />
                           </div>
                           <div className="flex flex-1 flex-col justify-between">
                             <div className="flex items-start justify-between gap-2">

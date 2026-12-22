@@ -6,16 +6,21 @@ export default function Logo({
   animated = false,
   className = '',
   layoutId,
+  loading = 'eager',
+  sizes,
 }) {
   const reduceMotion = useReducedMotion();
-  const sizes = {
+  const sizeClasses = {
     sm: variant === 'mark' ? 'h-8 w-8' : 'h-10',
     md: variant === 'mark' ? 'h-10 w-10' : 'h-14',
     lg: variant === 'mark' ? 'h-16 w-16' : 'h-24',
   };
-  const logoSize = sizes[size] || size;
-  const source = variant === 'mark' ? '/zipi-mark-transparent.png' : '/zipi-logo-full.png';
-  const imageSizing = variant === 'full' && sizes[size] ? 'w-auto object-contain' : 'object-contain';
+  const logoSize = sizeClasses[size] || size;
+  const source = variant === 'mark' ? '/zipi-mark-transparent.webp' : '/zipi-logo-full.webp';
+  const imageSizing = variant === 'full' && sizeClasses[size] ? 'w-auto object-contain' : 'object-contain';
+  const explicitSizes =
+    sizes ||
+    (variant === 'mark' ? '40px' : '(max-width: 639px) 160px, 180px');
 
   return (
     <motion.img
@@ -23,8 +28,11 @@ export default function Logo({
       src={source}
       alt="ZIPI INNOVATION"
       draggable="false"
-      width={variant === 'mark' ? 1254 : 1800}
-      height={variant === 'mark' ? 1254 : 560}
+      loading={loading}
+      decoding="async"
+      sizes={explicitSizes}
+      width={variant === 'mark' ? 256 : 640}
+      height={variant === 'mark' ? 256 : 199}
       className={`${logoSize} ${imageSizing} ${className}`}
       initial={animated && !reduceMotion ? { opacity: 0, scale: 0.82 } : false}
       animate={

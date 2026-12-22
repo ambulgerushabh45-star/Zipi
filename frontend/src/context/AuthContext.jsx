@@ -9,6 +9,9 @@ import {
   submitAuthForgotPassword,
   submitAuthResetPassword,
   submitAuthChangePassword,
+  hasSessionHint,
+  markSessionHint,
+  clearSessionHint,
 } from '@/lib/api';
 
 const AuthContext = createContext(null);
@@ -21,9 +24,15 @@ export function AuthProvider({ children }) {
   const clearError = useCallback(() => setError(null), []);
 
   const refreshUser = useCallback(async () => {
+    if (!hasSessionHint()) {
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
     try {
       const data = await fetchAuthMe();
       setUser(data?.user || null);
+      if (!data?.user) clearSessionHint();
       return data?.user || null;
     } catch {
       setUser(null);
@@ -34,6 +43,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (!hasSessionHint()) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     refreshUser();
   }, [refreshUser]);
 
@@ -61,6 +75,7 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const data = await submitAuthVerifyLink({ email, token });
+      markSessionHint();
       return { success: true, message: data?.message || 'Email verified successfully.' };
     } catch (err) {
       const message = err.message || 'Invalid or expired link.';
@@ -85,6 +100,7 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const data = await submitAuthLogin({ email, password });
+      markSessionHint();
       const nextUser = data?.user
         ? { ...data.user, emailVerified: data.user.emailVerified ?? true }
         : null;
@@ -104,6 +120,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Clear local session state even if logout call fails
     } finally {
+      clearSessionHint();
       setUser(null);
     }
     return { success: true };
@@ -137,6 +154,7 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const data = await submitAuthChangePassword({ currentPassword, newPassword });
+      clearSessionHint();
       setUser(null);
       return { success: true, message: data?.message || 'Password changed successfully.' };
     } catch (err) {

@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
 import Hero from '@/components/home/Hero';
+import ProductSpotlightSection from '@/components/home/ProductSpotlightSection';
 import FeaturedDronesSection from '@/components/home/FeaturedDronesSection';
 import FeaturedControllersSection from '@/components/home/FeaturedControllersSection';
 import PopularAccessoriesSection from '@/components/home/PopularAccessoriesSection';
-import ProductCategoryShowcase from '@/components/home/ProductCategoryShowcase';
 import DefenceAgriSplit from '@/components/home/DefenceAgriSplit';
 import MissionStory from '@/components/home/MissionStory';
 import ProductRow from '@/components/common/ProductRow';
 import TrustBrandExperience from '@/components/home/TrustBrandExperience';
+import CompanyCharacteristicsSection from '@/components/home/CompanyCharacteristicsSection';
 import Footer from '@/components/layout/Footer';
 import { PrimaryButton, SecondaryButton } from '@/components/ui/Button';
 import { Reveal, ScrollDrone } from '@/components/motion';
@@ -30,17 +31,17 @@ export default function HomePage({ onOpenShowcase, onReplayIntro, introActive = 
       {/* 1. Full-screen Mission Control Hero (DARK #080D14) */}
       {!introActive && <Hero onOpenShowcase={onOpenShowcase} />}
 
-      {/* 2. Featured UAV Drone Platforms (LIGHT #F5F8FC) */}
-      <FeaturedDronesSection onOpenShowcase={onOpenShowcase} />
+      {/* 2. Spotlight: ZIPI Nano Drone and ZIPI Controller (DARK #080D14) */}
+      <ProductSpotlightSection />
 
       {/* 3. Featured Intelligent Remote Controllers (DARK #101B2B) */}
       <FeaturedControllersSection onOpenShowcase={onOpenShowcase} />
 
-      {/* 4. Popular Drone Accessories & Avionics (LIGHT #F5F8FC) */}
-      <PopularAccessoriesSection />
+      {/* 4. Featured UAV Drone Platforms — excludes the spotlight products, max 4 cards (LIGHT #F5F8FC) */}
+      <FeaturedDronesSection onOpenShowcase={onOpenShowcase} />
 
-      {/* 5. Hardware Architecture Categories (LIGHT #F5F7FA) */}
-      <ProductCategoryShowcase />
+      {/* 5. Popular Drone Accessories & Avionics (LIGHT #F5F8FC) */}
+      <PopularAccessoriesSection />
 
       {/* 6. Defence vs Agriculture Sensor Simulator (DARK #080D14) */}
       <DefenceAgriSplit onOpenShowcase={onOpenShowcase} />
@@ -54,19 +55,16 @@ export default function HomePage({ onOpenShowcase, onReplayIntro, introActive = 
         eyebrow="Certified Airborne &amp; Control Systems"
         title="Deployed in Mission-Critical Airspace."
         description="Explore flagship unmanned aerial platforms and controllers engineered for non-weaponized ISR observation and precision agriculture."
-        productIds={[
-          'recon-raven',
-          'terra-spray-x40',
-          'rc-pro-tactical',
-          'agriscan-ndvi',
-          'gcs-portable-briefcase',
-        ]}
+        productIds={['compact-fpv', 'zipi-controller']}
       />
 
       {/* 9. Real Catalog Stat Counters + Marquee Trust Strip (LIGHT #FFFFFF) */}
       <TrustBrandExperience />
 
-      {/* 10. Closing Fleet Deployment CTA (DARK #080D14) */}
+      {/* 10. Company characteristics — "ZIPI at a glance" (DARK #080D14) */}
+      <CompanyCharacteristicsSection />
+
+      {/* 11. Closing Fleet Deployment CTA (DARK #080D14) */}
       <section id="deploy-cta" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 scroll-mt-20">
         <Reveal direction="up">
           <div className="hud-bracket relative overflow-hidden rounded-3xl border border-cyan-400/40 bg-gradient-to-br from-[#0b1a2c] via-[#08121f] to-[#080D14] p-8 sm:p-14 text-center shadow-[0_0_50px_rgba(0,201,232,0.18)]">
@@ -98,7 +96,7 @@ export default function HomePage({ onOpenShowcase, onReplayIntro, introActive = 
         </Reveal>
       </section>
 
-      {/* 11. Tactical Zulu Status & Deep Nav Footer (DARK #050b14) */}
+      {/* 12. Tactical Zulu Status & Deep Nav Footer (DARK #050b14) */}
       <Footer onReplayIntro={triggerReplay} />
     </main>
   );

@@ -42,10 +42,14 @@ export default function QuoteModal({ product, open, onClose }) {
 
   const validateForm = () => {
     if (!formData.name.trim() || formData.name.trim().length < 2) {
-      return 'Requester name must be at least 2 characters.';
+      return product?.enquiryOnly
+        ? 'Name must be at least 2 characters.'
+        : 'Requester name must be at least 2 characters.';
     }
     if (!formData.organization.trim() || formData.organization.trim().length < 2) {
-      return 'Organization / Agency name is required (min 2 characters).';
+      return product?.enquiryOnly
+        ? 'Organization / company name is required (min 2 characters).'
+        : 'Organization / Agency name is required (min 2 characters).';
     }
     const emailVal = (isVerifiedUser ? user.email : formData.email).trim();
     if (!EMAIL_REGEX.test(emailVal) || emailVal.length > 160) {
@@ -69,7 +73,9 @@ export default function QuoteModal({ product, open, onClose }) {
         '6-20 Enterprise': 10,
         '20+ Sovereign': 20,
       };
-      const defaultMsg = `Formal quotation request for ${product.name} (${formData.quantity}, deployment timeline: ${formData.timeline}).`;
+      const defaultMsg = product.enquiryOnly
+        ? `Product enquiry for ${product.name} (${formData.quantity}, timeline: ${formData.timeline}).`
+        : `Formal quotation request for ${product.name} (${formData.quantity}, deployment timeline: ${formData.timeline}).`;
       const message = formData.notes.trim().length >= 10
         ? formData.notes.trim().slice(0, 600)
         : defaultMsg;
@@ -84,7 +90,7 @@ export default function QuoteModal({ product, open, onClose }) {
               : 'uav-drones';
 
       const res = await submitInquiry({
-        type: 'rfp',
+        type: product.enquiryOnly ? 'order' : 'rfp',
         name: formData.name.trim(),
         email: emailVal,
         phone: formData.phone.trim(),
@@ -105,7 +111,12 @@ export default function QuoteModal({ product, open, onClose }) {
       setQuoteId(res?.ref || `ZP-${Math.floor(100000 + Math.random() * 900000)}`);
       setSubmitted(true);
     } catch (err) {
-      setFormError(err?.message || 'Unable to submit quotation request right now.');
+      setFormError(
+        err?.message ||
+          (product.enquiryOnly
+            ? 'Unable to send enquiry right now.'
+            : 'Unable to submit quotation request right now.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -139,6 +150,7 @@ export default function QuoteModal({ product, open, onClose }) {
   };
 
   if (!product) return null;
+  const isEnquiryOnly = Boolean(product.enquiryOnly);
 
   return (
     <AnimatePresence>
@@ -156,7 +168,7 @@ export default function QuoteModal({ product, open, onClose }) {
             ref={modalRef}
             role="dialog"
             aria-modal="true"
-            aria-label={`Request quotation for ${product.name}`}
+            aria-label={isEnquiryOnly ? `Send an enquiry for ${product.name}` : `Request quotation for ${product.name}`}
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 16 }}
@@ -178,16 +190,27 @@ export default function QuoteModal({ product, open, onClose }) {
                 </div>
 
                 <span className="mt-5 inline-block rounded-full border border-cyan-500/40 bg-cyan-950/50 px-3 py-1 font-mono text-xs uppercase tracking-widest text-cyan-300">
-                  RFP TRANSMITTED // TICKET {quoteId}
+                  {isEnquiryOnly
+                    ? `Enquiry Sent // Reference ${quoteId}`
+                    : `RFP Transmitted // Ticket ${quoteId}`}
                 </span>
 
                 <h3 className="mt-3 font-display text-2xl font-bold text-white">
-                  Quotation Request Received
+                  {isEnquiryOnly ? 'Enquiry Received' : 'Quotation Request Received'}
                 </h3>
 
                 <p className="mx-auto mt-3 max-w-md text-sm text-zinc-300 leading-relaxed font-light">
-                  Thank you, <strong className="text-white">{formData.name}</strong>. Our ZIPI Drones &amp; Controls procurement specialists have received your request for the{' '}
-                  <strong className="text-cyan-300">{product.name}</strong> ({formData.quantity}).
+                  {isEnquiryOnly ? (
+                    <>
+                      Thank you, <strong className="text-white">{formData.name}</strong>. Your enquiry for the{' '}
+                      <strong className="text-cyan-300">{product.name}</strong> ({formData.quantity}) has been recorded.
+                    </>
+                  ) : (
+                    <>
+                      Thank you, <strong className="text-white">{formData.name}</strong>. Our ZIPI Drones &amp; Controls procurement specialists have received your request for the{' '}
+                      <strong className="text-cyan-300">{product.name}</strong> ({formData.quantity}).
+                    </>
+                  )}
                 </p>
 
                 <div className="mx-auto mt-6 max-w-md rounded-2xl border border-white/10 bg-white/5 p-4 text-left font-mono text-xs text-zinc-400">
@@ -201,7 +224,9 @@ export default function QuoteModal({ product, open, onClose }) {
                   </div>
                   <div className="flex justify-between py-1">
                     <span>Response Window:</span>
-                    <span className="text-cyan-400">&lt; 4 Business Hours</span>
+                    <span className={isEnquiryOnly ? 'text-white' : 'text-cyan-400'}>
+                      {isEnquiryOnly ? 'To be confirmed' : '< 4 Business Hours'}
+                    </span>
                   </div>
                 </div>
 
@@ -223,10 +248,10 @@ export default function QuoteModal({ product, open, onClose }) {
                   </div>
                   <div>
                     <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-cyan-400">
-                      ENTERPRISE &amp; DEFENCE PROCUREMENT
+                      {isEnquiryOnly ? 'Product Enquiry' : 'Enterprise & Defence Procurement'}
                     </span>
                     <h3 className="text-xl sm:text-2xl font-bold font-display text-white">
-                      Request Formal Quotation
+                      {isEnquiryOnly ? 'Send Product Enquiry' : 'Request Formal Quotation'}
                     </h3>
                   </div>
                 </div>
@@ -270,7 +295,7 @@ export default function QuoteModal({ product, open, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="quote-name" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Officer / Requester Name *
+                        {isEnquiryOnly ? 'Full Name *' : 'Officer / Requester Name *'}
                       </label>
                       <div className="relative">
                         <User className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-500" />
@@ -289,7 +314,7 @@ export default function QuoteModal({ product, open, onClose }) {
 
                     <div>
                       <label htmlFor="quote-org" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Organization / Agency *
+                        {isEnquiryOnly ? 'Organization / Company *' : 'Organization / Agency *'}
                       </label>
                       <div className="relative">
                         <Building2 className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-500" />
@@ -300,7 +325,7 @@ export default function QuoteModal({ product, open, onClose }) {
                           autoComplete="organization"
                           value={formData.organization}
                           onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-                          placeholder="e.g. Tactical Defense Command"
+                          placeholder={isEnquiryOnly ? 'e.g. Company or team name' : 'e.g. Tactical Defense Command'}
                           className="min-h-[44px] w-full rounded-xl border border-white/15 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                         />
                       </div>
@@ -310,7 +335,7 @@ export default function QuoteModal({ product, open, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="quote-email" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Official Email *
+                        {isEnquiryOnly ? 'Email *' : 'Official Email *'}
                       </label>
                       <div className="relative">
                         <Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-500" />
@@ -338,7 +363,7 @@ export default function QuoteModal({ product, open, onClose }) {
 
                     <div>
                       <label htmlFor="quote-phone" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Secure Contact Number *
+                        {isEnquiryOnly ? 'Contact Number *' : 'Secure Contact Number *'}
                       </label>
                       <div className="relative">
                         <Phone className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-500" />
@@ -349,7 +374,7 @@ export default function QuoteModal({ product, open, onClose }) {
                           autoComplete="tel"
                           value={formData.phone}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          placeholder="+1 (555) 019-2834"
+                          placeholder={isEnquiryOnly ? 'Enter contact number' : '+1 (555) 019-2834'}
                           className="min-h-[44px] w-full rounded-xl border border-white/15 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                         />
                       </div>
@@ -359,7 +384,7 @@ export default function QuoteModal({ product, open, onClose }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="quote-qty" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Procurement Quantity
+                        {isEnquiryOnly ? 'Quantity' : 'Procurement Quantity'}
                       </label>
                       <select
                         id="quote-qty"
@@ -367,16 +392,27 @@ export default function QuoteModal({ product, open, onClose }) {
                         onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                         className="min-h-[44px] w-full rounded-xl border border-white/15 bg-neutral-900 py-2.5 px-3 text-sm text-white focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                       >
-                        <option value="1-2 Units">1 - 2 Units (Evaluation / Pilot)</option>
-                        <option value="3-5 Fleet">3 - 5 Units (Squadron / Field Crew)</option>
-                        <option value="6-20 Enterprise">6 - 20 Units (Enterprise Scale)</option>
-                        <option value="20+ Sovereign">20+ Units (Sovereign / Agency Fleet)</option>
+                        {isEnquiryOnly ? (
+                          <>
+                            <option value="1-2 Units">1 - 2 Units</option>
+                            <option value="3-5 Fleet">3 - 5 Units</option>
+                            <option value="6-20 Enterprise">6 - 20 Units</option>
+                            <option value="20+ Sovereign">20+ Units</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="1-2 Units">1 - 2 Units (Evaluation / Pilot)</option>
+                            <option value="3-5 Fleet">3 - 5 Units (Squadron / Field Crew)</option>
+                            <option value="6-20 Enterprise">6 - 20 Units (Enterprise Scale)</option>
+                            <option value="20+ Sovereign">20+ Units (Sovereign / Agency Fleet)</option>
+                          </>
+                        )}
                       </select>
                     </div>
 
                     <div>
                       <label htmlFor="quote-timeline" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                        Deployment Timeline
+                        {isEnquiryOnly ? 'Timeline' : 'Deployment Timeline'}
                       </label>
                       <select
                         id="quote-timeline"
@@ -394,14 +430,18 @@ export default function QuoteModal({ product, open, onClose }) {
 
                   <div>
                     <label htmlFor="quote-notes" className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                      Mission Scope &amp; Custom Integration Requirements
+                      {isEnquiryOnly ? 'Enquiry Details' : 'Mission Scope & Custom Integration Requirements'}
                     </label>
                     <textarea
                       id="quote-notes"
                       rows={3}
                       value={formData.notes}
                       onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      placeholder="Specify mission operational ceiling, encryption protocols, ground control preferences, or payload integrations..."
+                      placeholder={
+                        isEnquiryOnly
+                          ? 'Share any questions you have about this product...'
+                          : 'Specify mission operational ceiling, encryption protocols, ground control preferences, or payload integrations...'
+                      }
                       className="w-full rounded-xl border border-white/15 bg-white/5 p-3 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                     />
                   </div>
@@ -413,15 +453,23 @@ export default function QuoteModal({ product, open, onClose }) {
                       className="min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-cyan-400 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-black hover:bg-cyan-300 transition-all duration-300 hover:shadow-[0_0_30px_rgba(0,229,255,0.6)] disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                      <span>{isSubmitting ? 'Processing...' : 'Transmit Quotation Request'}</span>
+                      <span>
+                        {isSubmitting
+                          ? 'Processing...'
+                          : isEnquiryOnly
+                            ? 'Send Enquiry'
+                            : 'Transmit Quotation Request'}
+                      </span>
                     </button>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
                       <Link to={`/contact?type=order&product=${product.id}`} onClick={onClose} className="text-cyan-300 hover:underline">
-                        Open full Order Enquiry →
+                        {isEnquiryOnly ? 'Open full enquiry form →' : 'Open full Order Enquiry →'}
                       </Link>
-                      <Link to={`/contact?type=dealer&product=${product.id}`} onClick={onClose} className="text-sky-300 hover:underline">
-                        Dealer / Partner Enquiry →
-                      </Link>
+                      {!isEnquiryOnly && (
+                        <Link to={`/contact?type=dealer&product=${product.id}`} onClick={onClose} className="text-sky-300 hover:underline">
+                          Dealer / Partner Enquiry →
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </form>

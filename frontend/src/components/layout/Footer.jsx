@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Mail, Shield, Sprout, Loader2, AlertCircle } from 'lucide-react';
-import Logo from './Logo';
 import { CATEGORY_LABELS } from '@/data/products';
 import { useAuth } from '@/context/AuthContext';
 
@@ -178,8 +177,30 @@ export default function Footer({ onReplayIntro }) {
         </div>
 
         <div className="grid gap-12 md:grid-cols-12">
-          <div className="md:col-span-4">
-            <Logo tone="light" variant="full" />
+          <div className="md:col-span-4 flex flex-col items-center text-center md:items-start md:text-left">
+            <Link
+              to="/"
+              aria-label="ZIPI home"
+              className="flex items-start gap-2 rounded-2xl px-4 py-3 transition-colors hover:bg-white/[0.09]"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+              }}
+            >
+              <div className="flex flex-col items-center md:items-start gap-2">
+                <img
+                  src="/zipi-mark-transparent.webp"
+                  alt="ZIPI"
+                  width="56"
+                  height="56"
+                  loading="lazy"
+                  decoding="async"
+                  style={{ width: 'auto', height: '56px' }}
+                />
+                <span className="text-[28px] md:text-[32px] font-bold text-[rgb(245,248,252)]">ZIPI</span>
+                <span className="text-[12px] md:text-[13px] font-normal text-[rgb(0,200,232)] mt-0.5 block capitalize tracking-[0.25em]">INNOVATION</span>
+              </div>
+            </Link>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-[#94a3b8]">
               Autonomous unmanned aerial vehicles, daylight controllers, and command stations engineered for non-weaponized ISR, precision agriculture, and industrial operations.
             </p>

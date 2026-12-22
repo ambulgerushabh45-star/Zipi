@@ -46,6 +46,32 @@ export default function Navbar({ onOpenCart, introActive = false }) {
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
 
+  // Measure the full fixed header (ticker + navbar) and expose it for page offsets.
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return undefined;
+    const applyHeight = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      if (height > 0) {
+        document.documentElement.style.setProperty('--site-header-h', `${height}px`);
+      }
+    };
+    applyHeight();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', applyHeight);
+      return () => {
+        window.removeEventListener('resize', applyHeight);
+      };
+    }
+    const observer = new ResizeObserver(applyHeight);
+    observer.observe(node);
+    window.addEventListener('resize', applyHeight);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', applyHeight);
+    };
+  }, []);
+
   useEffect(() => {
     return scrollY.on('change', (latest) => {
       setScrolled((current) => (current ? latest > 40 : latest > 64));

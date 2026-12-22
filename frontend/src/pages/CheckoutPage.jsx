@@ -19,6 +19,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import ProductCardImage from '@/components/product/ProductCardImage';
+import { getProductCardImage } from '@/lib/productMeta';
 import { submitOrder } from '@/lib/api';
 import Footer from '@/components/layout/Footer';
 
@@ -558,7 +559,7 @@ export default function CheckoutPage() {
                 return null;
             return (<li key={`${item.productId}-${item.color}`} className="flex gap-3 text-xs">
                       <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#050b14]">
-                        <ProductCardImage src={product.image} alt={product.imageAlt || product.name} />
+                        <ProductCardImage src={getProductCardImage(product)} alt={product.imageAlt || product.name} />
                       </div>
                       <div className="flex-1">
                         <p className="font-bold text-[#f1f5f9] leading-tight">{product.name}</p>

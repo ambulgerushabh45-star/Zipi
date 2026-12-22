@@ -29,15 +29,37 @@ export default function ProductCardImage({ src, alt, className = '', compact = f
         />
       )}
       {imageFailed ? (
-        <div
-          role={!compact && alt ? 'img' : undefined}
-          aria-label={!compact && alt ? `${alt}; image unavailable` : undefined}
-          aria-hidden={compact || !alt ? true : undefined}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500"
-        >
-          <ImageOff className={compact ? 'h-3 w-3' : 'h-8 w-8'} />
-          {!compact && <span className="font-mono text-[9px] uppercase tracking-wider">Image unavailable</span>}
-        </div>
+        src ? (
+          <div
+            role={!compact && alt ? 'img' : undefined}
+            aria-label={!compact && alt ? `${alt}; image unavailable` : undefined}
+            aria-hidden={compact || !alt ? true : undefined}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-500"
+          >
+            <ImageOff className={compact ? 'h-3 w-3' : 'h-8 w-8'} />
+            {!compact && <span className="font-mono text-[9px] uppercase tracking-wider">Image unavailable</span>}
+          </div>
+        ) : (
+          /* No photo of its own: neutral placeholder, never another product's image. */
+          <div
+            role={!compact && alt ? 'img' : undefined}
+            aria-label={!compact && alt ? `${alt}; image coming soon` : undefined}
+            aria-hidden={compact || !alt ? true : undefined}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center"
+          >
+            <img
+              src="/zipi-mark-transparent.webp"
+              alt=""
+              aria-hidden="true"
+              className="h-[40%] w-[40%] max-w-[40%] object-contain opacity-90"
+            />
+            {!compact && (
+              <span className="font-mono text-[9px] uppercase tracking-wider text-slate-500">
+                Image coming soon
+              </span>
+            )}
+          </div>
+        )
       ) : (
         <img
           src={imageSrc}

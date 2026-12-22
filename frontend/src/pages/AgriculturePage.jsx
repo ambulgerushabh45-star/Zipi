@@ -4,33 +4,17 @@ import {
   Sprout,
   Droplets,
   Activity,
-  Sparkles,
-  ShoppingBag,
-  Heart,
   TrendingUp,
   FileText,
   SlidersHorizontal,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PRODUCTS } from '@/data/products';
-import { formatPrice } from '@/lib/format';
-import { useShop } from '@/hooks/useShop';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import Footer from '@/components/layout/Footer';
-import DroneRender from '@/components/showcase/DroneRender';
-import QuoteModal from '@/components/common/QuoteModal';
-import { Counter, Reveal, Stagger, StaggerItem, Tilt } from '@/components/motion';
+import { Counter, Reveal, Stagger, StaggerItem } from '@/components/motion';
 
 const AGRI_BANNER =
   'https://images.pexels.com/photos/34182367/pexels-photo-34182367.jpeg?auto=compress&cs=tinysrgb&w=1920';
-
-const AGRI_SUB_CATEGORIES = [
-  'All Agriculture Systems',
-  'Agricultural Spraying Drones',
-  'Crop Monitoring Drones',
-  'Field Mapping Drones',
-  'Precision Farming Solutions',
-];
 
 const AGRI_MISSIONS = [
   {
@@ -41,7 +25,6 @@ const AGRI_MISSIONS = [
     tagline: 'Uniform micron-droplet deposition without drift or soil leaching.',
     summary:
       'Magnetic centrifugal atomizers regulate droplet sizes from 50 to 500 microns in real time based on canopy density, ground speed, and crosswinds.',
-    droneId: 'terra-spray-x40',
     telemetry: {
       sprayRate: '12.0 L/MIN MAX',
       swathWidth: '12.5 M SWATH',
@@ -85,11 +68,6 @@ const AGRI_MISSIONS = [
           'Synchronizes application logs via encrypted 4G/5G and local GCS stations.',
       },
     ],
-    matchedIds: {
-      drone: 'terra-spray-x40',
-      controller: 'rc-pro-tactical',
-      gcs: 'gcs-portable-briefcase',
-    },
   },
   {
     id: 'monitoring',
@@ -99,7 +77,6 @@ const AGRI_MISSIONS = [
     tagline: 'Detect water stress and nitrogen deficits before visual symptoms.',
     summary:
       'Combines RGB imagery with synchronized Near-Infrared and RedEdge bands, generating calibrated NDVI and NDRE vegetative maps.',
-    droneId: 'agriscan-ndvi',
     telemetry: {
       sprayRate: '5-BAND SENSOR',
       swathWidth: '1.2 CM/PX GSD',
@@ -112,7 +89,7 @@ const AGRI_MISSIONS = [
         title: 'VRA Export',
         metric: 'Direct Sprayer Handoff',
         description:
-          'Exports variable-rate application maps directly to Terra Spray X40 drones.',
+          'Exports variable-rate application maps directly to compatible sprayer workflows.',
       },
       {
         key: 'multispectral',
@@ -143,11 +120,6 @@ const AGRI_MISSIONS = [
           'Renders NDVI vegetative maps on the field tablet immediately after landing.',
       },
     ],
-    matchedIds: {
-      drone: 'agriscan-ndvi',
-      controller: 'rc-longrange-x',
-      gcs: 'gcs-portable-briefcase',
-    },
   },
   {
     id: 'mapping',
@@ -157,7 +129,6 @@ const AGRI_MISSIONS = [
     tagline: 'Digital elevation models and irrigation slope planning.',
     summary:
       'Produces high-density point clouds and 3D terrain elevation models to plan drainage lines and optimize irrigation routes.',
-    droneId: 'fieldmapper-aero',
     telemetry: {
       sprayRate: '61MP RGB SHUTTER',
       swathWidth: 'SUB-CM SURVEY',
@@ -201,11 +172,6 @@ const AGRI_MISSIONS = [
           'Compatible with major precision ag guidance software.',
       },
     ],
-    matchedIds: {
-      drone: 'fieldmapper-aero',
-      controller: 'rc-longrange-x',
-      gcs: 'gcs-portable-briefcase',
-    },
   },
   {
     id: 'precision-ag',
@@ -215,7 +181,6 @@ const AGRI_MISSIONS = [
     tagline: 'Integrated scouting UAVs, sprayers, and daylight controllers.',
     summary:
       'Unifies multispectral scouting, prescription generation, and aerial application across large cooperative farms.',
-    droneId: 'agriscan-ndvi',
     telemetry: {
       sprayRate: 'MULTI-DRONE C2',
       swathWidth: 'DUAL SWATH',
@@ -259,37 +224,21 @@ const AGRI_MISSIONS = [
           'Generates traceable spray and fuel-saving audit summaries.',
       },
     ],
-    matchedIds: {
-      drone: 'agriscan-ndvi',
-      controller: 'rc-longrange-x',
-      gcs: 'gcs-portable-briefcase',
-    },
   },
 ];
 
-export default function AgriculturePage({ onOpenShowcase }) {
+export default function AgriculturePage() {
   useDocumentTitle('Precision Agriculture');
   const shouldReduceMotion = useReducedMotion();
-  const { addToCart, wishlist, toggleWishlist } = useShop();
 
   const [selectedMissionId, setSelectedMissionId] = useState('spraying');
   const [selectedCapabilityKey, setSelectedCapabilityKey] = useState('variable-rate');
-  const [ndviSplitPct, setNdviSplitPct] = useState(55); // NDVI before/after reveal slider
+  const [ndviSplitPct, setNdviSplitPct] = useState(55);
   const [dropletSize, setDropletSize] = useState(150);
   const [acresToCover, setAcresToCover] = useState(250);
-  const [selectedSubCat, setSelectedSubCat] = useState('All Agriculture Systems');
-  const [quoteProduct, setQuoteProduct] = useState(null);
-
-  const agriProducts = PRODUCTS.filter((p) => p.category === 'agriculture');
-  const filteredProducts =
-    selectedSubCat === 'All Agriculture Systems'
-      ? agriProducts
-      : agriProducts.filter((p) => p.subCategory === selectedSubCat);
 
   const activeMission =
     AGRI_MISSIONS.find((m) => m.id === selectedMissionId) || AGRI_MISSIONS[0];
-  const activeMissionDrone =
-    PRODUCTS.find((p) => p.id === activeMission.droneId) || agriProducts[0];
 
   const flightHoursNeeded = Number((acresToCover / 45).toFixed(1));
   const batterySwaps = Math.ceil(acresToCover / 45);
@@ -297,7 +246,7 @@ export default function AgriculturePage({ onOpenShowcase }) {
 
   return (
     <div className="min-h-screen bg-[#050b14] text-[#f1f5f9]">
-      {/* 1. HERO WITH FIELD-PATTERN GRID & DRONE PATH ANIMATION (#4ade80 Agriculture Green) */}
+      {/* 1. HERO WITH FIELD-PATTERN GRID & DRONE PATH ANIMATION */}
       <section className="relative overflow-hidden border-b border-white/10 pt-28 pb-16 px-5 sm:px-8">
         <div className="pointer-events-none absolute inset-0 -z-20">
           <img
@@ -370,7 +319,7 @@ export default function AgriculturePage({ onOpenShowcase }) {
                 <Sprout className="h-4 w-4" />
                 <span>Explore Agronomy Missions</span>
               </a>
-              <Link to="/contact?type=order&product=terra-spray-x40" className="btn-mission-ghost min-h-[44px]">
+              <Link to="/contact?type=order" className="btn-mission-ghost min-h-[44px]">
                 <span>Request Farm Trial</span>
               </Link>
             </div>
@@ -470,37 +419,26 @@ export default function AgriculturePage({ onOpenShowcase }) {
                 </div>
               </div>
 
-              {activeMissionDrone && (
-                <div className="lg:col-span-6 rounded-2xl border border-white/10 bg-[#050b14] p-6">
-                  <DroneRender product={activeMissionDrone} className="max-h-64 w-full object-contain" />
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                    <div>
-                      <span className="font-mono text-[10px] uppercase text-[#94a3b8] block">
-                        Primary Agronomy Platform
-                      </span>
-                      <span className="font-display text-lg font-bold text-[#f1f5f9]">
-                        {activeMissionDrone.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenShowcase?.(activeMissionDrone.id)}
-                        className="btn-mission-ghost min-h-[44px]"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#4ade80]" />
-                        <span>3D View</span>
-                      </button>
-                      <Link
-                        to={`/contact?type=order&product=${activeMissionDrone.id}`}
-                        className="btn-mission-primary min-h-[44px]"
-                      >
-                        <span>Enquire</span>
-                      </Link>
-                    </div>
-                  </div>
+              <div className="lg:col-span-6 rounded-2xl border border-[#4ade80]/25 bg-[#050b14] p-6">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#4ade80]">
+                  AGRONOMY CONSULTATION
+                </span>
+                <h4 className="mt-2 font-display text-xl font-bold text-[#f1f5f9]">
+                  Request a mission-specific farm trial
+                </h4>
+                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#94a3b8]">
+                  Tell us about your crop, acreage, and workflow. Our team will respond with suitable platform options and trial arrangements.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <Link to={`/contact?type=order&mission=${activeMission.id}`} className="btn-mission-primary min-h-[44px]">
+                    <FileText className="h-4 w-4" />
+                    <span>Enquire About This Mission</span>
+                  </Link>
+                  <Link to="/products" className="btn-mission-ghost min-h-[44px]">
+                    <span>Browse Listed Systems</span>
+                  </Link>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Staggered Agronomy Capabilities */}
@@ -761,7 +699,7 @@ export default function AgriculturePage({ onOpenShowcase }) {
         </div>
       </section>
 
-      {/* 4. AGRICULTURE HARDWARE CATALOGUE */}
+      {/* 4. AGRICULTURE HARDWARE CATALOGUE (visible-only; tidy empty state) */}
       <section id="agri-catalogue" className="mx-auto max-w-7xl px-5 py-12 sm:px-8 border-t border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
@@ -773,111 +711,30 @@ export default function AgriculturePage({ onOpenShowcase }) {
             </h3>
           </div>
           <span className="text-xs font-mono text-[#94a3b8]">
-            Showing {filteredProducts.length} certified agricultural platforms
+            Published listings
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4">
-          {AGRI_SUB_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedSubCat(cat)}
-              className={`min-h-[44px] whitespace-nowrap rounded-full px-5 py-2 text-xs font-semibold uppercase tracking-wider transition ${
-                selectedSubCat === cat
-                  ? 'bg-[#4ade80] text-[#031018] font-bold'
-                  : 'border border-white/15 bg-[#0b1a2c] text-[#94a3b8] hover:text-white'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-8 sm:grid-cols-2 mt-6">
-          {filteredProducts.map((product, idx) => {
-            const isSaved = wishlist.includes(product.id);
-            return (
-              <Reveal key={product.id} direction={idx % 2 === 0 ? 'left' : 'right'}>
-                <Tilt className="h-full rounded-3xl">
-                  <article className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-[#0b1a2c] p-6 sm:p-8 hover:border-[#4ade80]/70 transition">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full border border-[#4ade80]/40 bg-[#050b14] px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-[#4ade80]">
-                          {product.subCategory}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => toggleWishlist(product.id)}
-                          aria-label="Save to Wishlist"
-                          className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
-                            isSaved
-                              ? 'border-[#f87171]/60 bg-[#f87171]/15 text-[#f87171]'
-                              : 'border-white/10 bg-[#050b14] text-[#94a3b8] hover:text-[#f87171]'
-                          }`}
-                        >
-                          <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-
-                      <div
-                        onClick={() => onOpenShowcase?.(product.id)}
-                        className="relative my-6 aspect-[16/10] overflow-hidden rounded-2xl bg-[#050b14] p-4 cursor-pointer flex items-center justify-center border border-white/10"
-                      >
-                        <DroneRender product={product} className="h-full w-full max-h-56" />
-                      </div>
-
-                      <h3 className="font-display text-2xl font-bold text-[#f1f5f9]">
-                        <Link to={`/product/${product.id}`} className="hover:text-[#4ade80] transition">
-                          {product.name}
-                        </Link>
-                      </h3>
-                      <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#94a3b8] line-clamp-2">
-                        {product.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-                      <span className="font-display text-2xl font-bold text-[#f1f5f9]">
-                        {formatPrice(product.price)}
-                      </span>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addToCart(product.id, product.colors?.[0]?.name || 'Standard')
-                          }
-                          className="btn-mission-primary min-h-[44px]"
-                        >
-                          <ShoppingBag className="h-4 w-4" />
-                          <span>Add to Cart</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQuoteProduct(product)}
-                          className="btn-mission-ghost min-h-[44px]"
-                        >
-                          <FileText className="h-4 w-4 text-[#4ade80]" />
-                          <span>Quote</span>
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                </Tilt>
-              </Reveal>
-            );
-          })}
-        </div>
+        <Reveal direction="up">
+          <div className="rounded-3xl border border-white/10 bg-[#0b1a2c] p-10 text-center">
+            <p className="font-display text-xl font-bold text-[#f1f5f9]">
+              No published agriculture platforms are listed yet.
+            </p>
+            <p className="mt-2 text-sm text-[#94a3b8]">
+              Contact the team for current availability and mission-specific options.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/contact?type=order" className="btn-mission-primary min-h-[44px]">
+                <FileText className="h-4 w-4" />
+                <span>Request Details</span>
+              </Link>
+              <Link to="/products" className="btn-mission-ghost min-h-[44px]">
+                <span>View Listed Systems</span>
+              </Link>
+            </div>
+          </div>
+        </Reveal>
       </section>
-
-      {quoteProduct && (
-        <QuoteModal
-          product={quoteProduct}
-          open={Boolean(quoteProduct)}
-          onClose={() => setQuoteProduct(null)}
-        />
-      )}
 
       <Footer />
     </div>

@@ -1,4 +1,29 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+const SESSION_HINT_KEY = 'zipi_session_hint';
+
+export function hasSessionHint() {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markSessionHint() {
+  try {
+    localStorage.setItem(SESSION_HINT_KEY, '1');
+  } catch {
+    // Storage can be unavailable (private mode or blocked storage).
+  }
+}
+
+export function clearSessionHint() {
+  try {
+    localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Storage can be unavailable (private mode or blocked storage).
+  }
+}
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 const NO_REFRESH_PATHS = new Set([
@@ -81,6 +106,9 @@ async function refreshSessionOnce() {
       captureCsrfFromResponse(res);
 
       if (!res.ok) {
+        if (res.status === 401) {
+          clearSessionHint();
+        }
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('zipi:auth-expired'));
         }
@@ -169,11 +197,26 @@ export async function requestWithCsrf(path, options = {}, internal = { retriedAu
     return requestWithCsrf(normalizedPath, options, { ...internal, retriedCsrf: true });
   }
 
+  // A 401 from me/refresh means the hinted session is gone; drop the hint.
+  if (response.status === 401 && normalizedPath === '/auth/refresh') {
+    clearSessionHint();
+  }
+  if (
+    response.status === 401 &&
+    normalizedPath === '/auth/me' &&
+    (internal.retriedAuth || NO_REFRESH_PATHS.has(normalizedPath))
+  ) {
+    clearSessionHint();
+  }
+
   // On 401, attempt POST /api/auth/refresh once and retry the original request once
   if (response.status === 401 && !internal.retriedAuth && !NO_REFRESH_PATHS.has(normalizedPath)) {
     const refreshed = await refreshSessionOnce();
     if (refreshed) {
       return requestWithCsrf(normalizedPath, options, { ...internal, retriedAuth: true });
+    }
+    if (normalizedPath === '/auth/me') {
+      clearSessionHint();
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('zipi:auth-expired'));

@@ -42,6 +42,10 @@ function createInitialForm(searchParams) {
 
   const rawProductId = searchParams.get('product') || '';
   const matchedProduct = rawProductId ? getProduct(rawProductId) : null;
+  const rawTopic = (searchParams.get('topic') || '').trim();
+  const productDefaults = matchedProduct
+    ? getProductDefaults(matchedProduct, initialType)
+    : null;
 
   return {
     type: initialType,
@@ -50,12 +54,12 @@ function createInitialForm(searchParams) {
     phone: '',
     company: '',
     region: '',
-    interests: [],
-    sector: 'defence',
+    interests: productDefaults ? [productDefaults.interest] : [],
+    sector: productDefaults ? productDefaults.sector : 'defence',
     quantity: 1,
     timeline: 'Within 1 month',
     product: matchedProduct ? matchedProduct.id : '',
-    message: '',
+    message: rawTopic.slice(0, 600),
     consent: false,
     website: '', // hidden honeypot
   };
@@ -100,22 +104,31 @@ export default function ContactPage() {
     }));
   }, [isVerifiedUser, user?.email, user?.name]);
 
-  // Sync deep-link query params (?type=dealer&product=<id>)
+  // Sync deep-link query params (?type=dealer&product=<id>&topic=<message>)
   useEffect(() => {
     const matchedType = VALID_TYPE_IDS.includes(typeParam) ? typeParam : null;
     const matchedProduct = productParam ? getProduct(productParam) : null;
+    const topicParam = (searchParams.get('topic') || '').trim();
 
-    if (!matchedType && !productParam) return;
+    if (!matchedType && !productParam && !topicParam) return;
 
     setShowProductPicker(Boolean(productParam));
     setFormData((prev) => {
+      const productDefaults = matchedProduct
+        ? getProductDefaults(matchedProduct, matchedType || prev.type)
+        : null;
       return {
         ...prev,
         type: matchedType || prev.type,
         product: matchedProduct ? matchedProduct.id : prev.product,
+        interests: productDefaults
+          ? [...new Set([...(prev.interests || []), productDefaults.interest])]
+          : prev.interests,
+        sector: productDefaults ? productDefaults.sector : prev.sector,
+        message: topicParam ? topicParam.slice(0, 600) : prev.message,
       };
     });
-  }, [typeParam, productParam]);
+  }, [productParam, searchParams, typeParam]);
 
   const activeRequestType = useMemo(
     () => REQUEST_TYPES.find((item) => item.id === formData?.type) || REQUEST_TYPES[0],

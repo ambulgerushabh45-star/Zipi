@@ -35,7 +35,7 @@ const AGRI_MISSIONS = [
   { icon: Sprout, title: 'Input Reduction Workflows', desc: 'Targeted weed prescriptions reducing chemical runoff up to 35%.' },
 ];
 
-export default function DefenceAgriSplit({ onOpenShowcase }) {
+export default function DefenceAgriSplit() {
   const [expanded, setExpanded] = useState(null);
   const [defenceVision, setDefenceVision] = useState('optical'); // 'optical' | 'thermal' | 'nvg'
   const [agriVision, setAgriVision] = useState('rgb'); // 'rgb' | 'ndvi' | 'spray'
@@ -183,18 +183,13 @@ export default function DefenceAgriSplit({ onOpenShowcase }) {
                 >
                   <span>Explore Defence</span>
                 </Link>
-                {onOpenShowcase && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenShowcase('recon-raven');
-                    }}
-                    className="btn-mission-ghost min-h-[44px]"
-                  >
-                    Inspect Recon Raven V2
-                  </button>
-                )}
+                <Link
+                  to="/products"
+                  onClick={(e) => e.stopPropagation()}
+                  className="btn-mission-ghost min-h-[44px]"
+                >
+                  Browse Available Hardware
+                </Link>
               </div>
             </div>
           </Reveal>
@@ -324,18 +319,13 @@ export default function DefenceAgriSplit({ onOpenShowcase }) {
                 >
                   <span>Explore Agriculture</span>
                 </Link>
-                {onOpenShowcase && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenShowcase('terra-spray-x40');
-                    }}
-                    className="btn-mission-ghost min-h-[44px]"
-                  >
-                    Inspect Terra Spray X40
-                  </button>
-                )}
+                <Link
+                  to="/products"
+                  onClick={(e) => e.stopPropagation()}
+                  className="btn-mission-ghost min-h-[44px]"
+                >
+                  Browse Available Hardware
+                </Link>
               </div>
             </div>
           </Reveal>
