@@ -1332,7 +1332,10 @@ const PRODUCT_DATA = [
     },
     {
         id: 'rc-touch-lumina',
-        published: false,
+        published: true,
+        demo: true,
+        hidden: false,
+        comingSoon: true,
         name: 'ZIPI LuminaTouch X8',
         category: 'controllers',
         hardwareType: 'controller',
@@ -1406,7 +1409,10 @@ const PRODUCT_DATA = [
     },
     {
         id: 'rc-swarm-nexus',
-        published: false,
+        published: true,
+        demo: true,
+        hidden: false,
+        comingSoon: true,
         name: 'ZIPI SwarmNexus Multi-UAV Commander',
         category: 'controllers',
         hardwareType: 'controller',

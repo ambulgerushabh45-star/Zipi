@@ -3,7 +3,6 @@ import Hero from '@/components/home/Hero';
 import ProductSpotlightSection from '@/components/home/ProductSpotlightSection';
 import FeaturedDronesSection from '@/components/home/FeaturedDronesSection';
 import FeaturedControllersSection from '@/components/home/FeaturedControllersSection';
-import PopularAccessoriesSection from '@/components/home/PopularAccessoriesSection';
 import DefenceAgriSplit from '@/components/home/DefenceAgriSplit';
 import MissionStory from '@/components/home/MissionStory';
 import ProductRow from '@/components/common/ProductRow';
@@ -39,9 +38,6 @@ export default function HomePage({ onOpenShowcase, onReplayIntro, introActive = 
 
       {/* 4. Featured UAV Drone Platforms — excludes the spotlight products, max 4 cards (LIGHT #F5F8FC) */}
       <FeaturedDronesSection onOpenShowcase={onOpenShowcase} />
-
-      {/* 5. Popular Drone Accessories & Avionics (LIGHT #F5F8FC) */}
-      <PopularAccessoriesSection />
 
       {/* 6. Defence vs Agriculture Sensor Simulator (DARK #080D14) */}
       <DefenceAgriSplit onOpenShowcase={onOpenShowcase} />
