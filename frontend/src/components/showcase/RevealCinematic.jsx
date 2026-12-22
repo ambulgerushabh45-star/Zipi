@@ -9,7 +9,7 @@ import {
   useSpring,
 } from 'framer-motion';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, FileText, RotateCcw, Smartphone, X } from 'lucide-react';
+import { ChevronLeft, FileText, RotateCcw, RotateCw, Smartphone, X } from 'lucide-react';
 import { getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import { shouldRequestSpecSheet } from '@/lib/productMeta';
@@ -17,6 +17,8 @@ import useDeviceProfile from '@/hooks/useDeviceProfile';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import useIdlePreload from '@/hooks/useIdlePreload';
 import SpecsCounter from '@/components/showcase/effects/SpecsCounter';
+import Drone3DViewer from '@/components/showcase/Drone3DViewer';
+import Drone360Viewer from '@/components/showcase/Drone360Viewer';
 import AngleDetailsSection from '@/components/product/AngleDetailsSection';
 import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 
@@ -166,6 +168,11 @@ function RevealExperience({
   const [displayMode, setDisplayMode] = useState(() =>
     defaultMode === 'hologram' ? 'hologram' : 'photo'
   );
+  const [view360Active, setView360Active] = useState(() => {
+    const modeParam = searchParams.get('mode');
+    const viewParam = searchParams.get('view');
+    return modeParam === '360' || viewParam === '360';
+  });
   const [selectedHotspotId, setSelectedHotspotId] = useState(null);
   const [hotspotCardOpen, setHotspotCardOpen] = useState(false);
   const [stage, setStage] = useState('dive');
@@ -381,12 +388,14 @@ function RevealExperience({
       if (count === 0) return;
       const wrapped = ((Math.trunc(nextIndex) % count) + count) % count;
       const target = displayViews[wrapped];
+      setView360Active(false);
       setActiveViewIndex(wrapped);
       if (!isModal && target) {
         setSearchParams(
           (prev) => {
             const next = new URLSearchParams(prev);
             next.set('view', target.id);
+            if (next.get('mode') === '360') next.delete('mode');
             return next;
           },
           { replace: true }
@@ -447,7 +456,7 @@ function RevealExperience({
 
   // Measure the shared image-sized wrapper so phone dot spacing can be checked in px.
   useLayoutEffect(() => {
-    if (!isPhone) return undefined;
+    if (!isPhone || view360Active) return undefined;
     const node = stageInnerRef.current;
     if (!node) return undefined;
     const measure = () => {
@@ -470,7 +479,7 @@ function RevealExperience({
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
     };
-  }, [activeViewId, isPhone]);
+  }, [activeViewId, isPhone, view360Active]);
 
   // Phone hotspots: max 5, priority lower first, drop dots closer than 28px.
   // Desktop keeps every hotspot in its original order.
@@ -627,9 +636,10 @@ function RevealExperience({
     panY.set(0);
   }, [panX, panY]);
 
-  // Keyboard arrows change views whenever this reveal is on screen.
+  // Keyboard arrows change views whenever this reveal is on screen (except inside 360° orbit mode).
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (view360Active) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
         return;
       }
@@ -646,7 +656,7 @@ function RevealExperience({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [displayViews.length, stepView]);
+  }, [displayViews.length, stepView, view360Active]);
 
   // Wheel zoom, pinch zoom, pan while zoomed and touch swipe / scrub on the stage.
   useEffect(() => {
@@ -841,6 +851,7 @@ function RevealExperience({
     resetView,
     setPan,
     updateZoom,
+    view360Active,
   ]);
 
   // Phone device tilt stays off until the user explicitly taps the toggle.
@@ -1334,10 +1345,13 @@ function RevealExperience({
           >
             <button
               type="button"
-              aria-pressed={displayMode === 'photo'}
-              onClick={() => setDisplayMode('photo')}
+              aria-pressed={!view360Active && displayMode === 'photo'}
+              onClick={() => {
+                setView360Active(false);
+                setDisplayMode('photo');
+              }}
               className={`zipi-press min-h-11 whitespace-nowrap rounded-full px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 min-[641px]:min-h-9 min-[641px]:px-3 ${
-                displayMode === 'photo'
+                !view360Active && displayMode === 'photo'
                   ? 'bg-cyan-300 text-[#031018]'
                   : 'text-slate-300 hover:text-white'
               }`}
@@ -1346,15 +1360,31 @@ function RevealExperience({
             </button>
             <button
               type="button"
-              aria-pressed={displayMode === 'hologram'}
-              onClick={() => setDisplayMode('hologram')}
+              aria-pressed={!view360Active && displayMode === 'hologram'}
+              onClick={() => {
+                setView360Active(false);
+                setDisplayMode('hologram');
+              }}
               className={`zipi-press min-h-11 whitespace-nowrap rounded-full px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 min-[641px]:min-h-9 min-[641px]:px-3 ${
-                displayMode === 'hologram'
+                !view360Active && displayMode === 'hologram'
                   ? 'bg-cyan-300 text-[#031018]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
               Hologram
+            </button>
+            <button
+              type="button"
+              aria-pressed={view360Active}
+              onClick={() => setView360Active(true)}
+              className={`zipi-press inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 min-[641px]:min-h-9 min-[641px]:px-3 ${
+                view360Active
+                  ? 'bg-cyan-300 text-[#031018]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <RotateCw className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>3D</span>
             </button>
           </div>
           <span className="hidden whitespace-nowrap font-display text-base font-bold text-white min-[641px]:inline min-[641px]:text-lg">
@@ -1410,6 +1440,20 @@ function RevealExperience({
                 }
                 className="relative w-full min-w-0"
               >
+                {view360Active ? (
+                  product.id === 'compact-fpv' || product.model3d ? (
+                    <Drone3DViewer
+                      product={product}
+                      isPhone={isPhone}
+                    />
+                  ) : (
+                    <Drone360Viewer
+                      product={product}
+                      views={displayViews}
+                      isPhone={isPhone}
+                    />
+                  )
+                ) : (
                 <div
                   ref={stageRef}
                   role="group"
@@ -2103,6 +2147,7 @@ function RevealExperience({
                     </>
                   )}
                 </div>
+                )}
               </motion.div>
 
               {/* Phone: price moved out of the compact top bar, under the stage */}
@@ -2118,7 +2163,7 @@ function RevealExperience({
               )}
 
               {/* Phone: horizontal part-chip scroller for every hotspot in this view */}
-              {isPhone && viewHotspots.length > 0 && (
+              {isPhone && !view360Active && viewHotspots.length > 0 && (
                 <div className="mt-2.5 w-full min-w-0 max-w-full">
                   <div
                     role="group"
@@ -2164,9 +2209,18 @@ function RevealExperience({
                     aria-live="polite"
                     className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-200"
                   >
-                    <span>{activeView?.label}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{safeIndex + 1}/{viewCount}</span>
+                    {view360Active ? (
+                      <>
+                        <RotateCw className="h-3 w-3" aria-hidden="true" />
+                        <span>{product.id === 'compact-fpv' || product.model3d ? '3D Model' : '360° Orbit'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{activeView?.label}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{safeIndex + 1}/{viewCount}</span>
+                      </>
+                    )}
                   </span>
                 </div>
 
@@ -2176,7 +2230,7 @@ function RevealExperience({
                   className="mt-2 flex min-w-0 flex-wrap gap-2"
                 >
                   {displayViews.map((view, index) => {
-                    const isActive = index === safeIndex;
+                    const isActive = !view360Active && index === safeIndex;
                     return (
                       <button
                         key={view.id}
@@ -2184,7 +2238,7 @@ function RevealExperience({
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => navigateView(index)}
-                        className={`zipi-press min-h-11 min-w-[5.5rem] flex-1 basis-[calc(33.333%-0.5rem)] rounded-xl border px-3 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        className={`zipi-press min-h-11 min-w-[5.5rem] flex-1 basis-[calc(25%-0.5rem)] rounded-xl border px-3 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                           isActive
                             ? 'border-cyan-300 bg-cyan-300 text-[#031018] shadow-[0_0_20px_rgba(0,200,232,0.35)]'
                             : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/50 hover:text-white'
@@ -2196,13 +2250,31 @@ function RevealExperience({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={view360Active}
+                    onClick={() => setView360Active(true)}
+                    className={`zipi-press inline-flex min-h-11 min-w-[6rem] flex-1 basis-[calc(25%-0.5rem)] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                      view360Active
+                        ? 'border-cyan-300 bg-cyan-300 text-[#031018] shadow-[0_0_20px_rgba(0,200,232,0.35)]'
+                        : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-200 hover:border-cyan-300 hover:text-white'
+                    }`}
+                  >
+                    <RotateCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="block break-words leading-tight">
+                      {product.id === 'compact-fpv' || product.model3d ? '3D / 360°' : '360° View'}
+                    </span>
+                  </button>
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
                   <span className="min-w-0 break-words">
-                    {canDragScrub
-                      ? 'Drag to rotate · Swipe · ←/→ keys · Pinch/scroll zoom'
-                      : 'Swipe · ←/→ keys · Pinch/scroll zoom'}
+                    {view360Active
+                      ? 'Drag with hand/mouse to orbit 360° in full 3D · Tilt above & below · Scroll/pinch zoom'
+                      : canDragScrub
+                        ? 'Drag to rotate · Swipe · ←/→ keys · Pinch/scroll zoom'
+                        : 'Swipe · ←/→ keys · Pinch/scroll zoom'}
                   </span>
                 </div>
               </div>
