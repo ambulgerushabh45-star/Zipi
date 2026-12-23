@@ -143,9 +143,8 @@ export default function Footer({ onReplayIntro }) {
                           if (emailError) setEmailError('');
                         }}
                         placeholder="operator@organization.com"
-                        className={`min-h-[44px] w-full rounded-xl border border-white/10 bg-[#050b14]/80 pl-10 pr-4 text-sm text-[#f1f5f9] placeholder-[#94a3b8] outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/40 ${
-                          isVerifiedUser ? 'opacity-80 cursor-not-allowed' : ''
-                        }`}
+                        className={`min-h-[44px] w-full rounded-xl border border-white/10 bg-[#050b14]/80 pl-10 pr-4 text-sm text-[#f1f5f9] placeholder-[#94a3b8] outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/40 ${isVerifiedUser ? 'opacity-80 cursor-not-allowed' : ''
+                          }`}
                       />
                     </div>
                     <button
@@ -266,30 +265,6 @@ export default function Footer({ onReplayIntro }) {
         </div>
 
         {/* Mission Control System Telemetry Bar */}
-        <div className="mt-12 rounded-2xl border border-cyan-400/20 bg-[#07111f] p-4 font-mono text-[11px] text-slate-300">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 text-cyan-300 font-bold">
-                <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]" />
-                <span>OPERATIONAL INTEGRITY: NOMINAL</span>
-              </span>
-              <span className="text-white/20 hidden sm:inline">|</span>
-              <span className="hidden sm:inline text-slate-400">
-                FREQUENCY-HOPPING AES-256 ENCRYPTED DATALINKS
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-slate-400">
-                ZULU CLOCK: <strong className="text-cyan-300">{zuluTime || '12:00:00Z'}</strong>
-              </span>
-              <span className="text-white/20">|</span>
-              <span className="rounded bg-cyan-400/10 px-2 py-0.5 text-cyan-300 font-bold border border-cyan-400/30">
-                DEFENCE ISR &amp; AGRI CERTIFIED
-              </span>
-            </div>
-          </div>
-        </div>
-
         <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#94a3b8] font-mono md:flex-row md:items-center">
           <p>
             &copy; {new Date().getFullYear()} ZIPI Drones &amp; Controls. All rights reserved. Built exclusively for non-weaponized ISR and precision agriculture.
