@@ -53,12 +53,14 @@ const NANO_PHOTO = '/images/products/compact-fpv/front.webp';
 
 /**
  * Primary image for every card surface (home rows, listing, search, related,
- * wishlist, cart, compare): the product's own first view, else its own first
- * `images` entry, else its own `image`. Returns null when the product has no
- * photo of its own so the caller renders the neutral placeholder.
+ * wishlist, cart, compare): the product's own `cardImage` override when it
+ * declares one, else its own first view, else its own first `images` entry,
+ * else its own `image`. Returns null when the product has no photo of its own
+ * so the caller renders the neutral placeholder.
  */
 export function getProductCardImage(product) {
   if (!product) return null;
+  const override = typeof product.cardImage === 'string' ? product.cardImage.trim() : '';
   const views = Array.isArray(product.views)
     ? product.views.filter((view) => view && typeof view.src === 'string' && view.src.trim())
     : [];
@@ -67,10 +69,28 @@ export function getProductCardImage(product) {
     : [];
   const ownImage = typeof product.image === 'string' ? product.image.trim() : '';
   const resolved =
-    views.length > 0 ? views[0].src : images.length > 0 ? images[0] : ownImage;
+    override ||
+    (views.length > 0 ? views[0].src : images.length > 0 ? images[0] : ownImage);
   if (!resolved) return null;
   if (resolved === NANO_PHOTO && product.id !== 'compact-fpv') return null;
   return resolved;
+}
+
+/**
+ * Photo packs that ship white-background studio shots (every render and
+ * prototype photo in public/images/products/zipi-controller/ is a fully
+ * opaque PNG on a white backdrop). Those photos get the light studio plate
+ * on card surfaces; every other product keeps the dark stage untouched.
+ * The legacy `.jpeg` fallback in the same folder is deliberately excluded —
+ * it is not part of the white-background pack.
+ */
+const STUDIO_PLATE_PACK = '/images/products/zipi-controller/';
+export function wantsStudioPlate(src) {
+  return (
+    typeof src === 'string' &&
+    src.endsWith('.png') &&
+    src.includes(STUDIO_PLATE_PACK)
+  );
 }
 
 /**

@@ -107,6 +107,7 @@ export default function ProductSpotlightSection() {
                 <div className={photoFrame}>
                   <ProductCardImage
                     src={getProductCardImage(controller)}
+                    fallbackSrc={controller.image && controller.image !== getProductCardImage(controller) ? controller.image : undefined}
                     alt={controller.imageAlt || controller.name}
                     className={photoImgClass}
                   />

@@ -9,6 +9,7 @@ import ProductCardImage from './ProductCardImage';
 export default function ProductCard({ product, index = 0, layoutScope = 'card' }) {
   const sharedLayoutId = `${layoutScope}-${product.id}`;
   const badge = getCardBadge(product);
+  const cardImage = getProductCardImage(product);
   const features = product.features || [];
   const hoverChips = features
     .slice(0, 3)
@@ -30,7 +31,8 @@ export default function ProductCard({ product, index = 0, layoutScope = 'card' }
               className="relative block h-full w-full"
             >
               <ProductCardImage
-                src={getProductCardImage(product)}
+                src={cardImage}
+                fallbackSrc={product.image && product.image !== cardImage ? product.image : undefined}
                 alt={product.imageAlt || product.name}
                 className="transition-transform duration-500 ease-out group-hover:scale-105"
               />

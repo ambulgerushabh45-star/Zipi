@@ -36,6 +36,12 @@
  * }
  */
 
+// ZIPI Controller asset manifest: the colourway / view / spin / prototype lists
+// are authored from files verified on disk in public/images/products/zipi-controller/
+// (manifest.json lives next to the images). Imported as JSON so the product
+// data and the viewer tabs stay in sync with the shipped asset pack.
+import controllerManifest from '../../public/images/products/zipi-controller/manifest.json';
+
 export const CATEGORY_LABELS = {
     'uav-drones': 'UAV Drones',
     controllers: 'UAV Remote Controllers',
@@ -79,6 +85,89 @@ export const HARDWARE_CATEGORIES = [
 const px = (id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1400`;
 const controllerProImage = `${import.meta.env.BASE_URL}product/zipi-controller-pro/main.webp/WhatsApp%20Image%202026-12-10%20at%2011.05.03%20PM.jpeg`;
 const zipiControllerImage = `${import.meta.env.BASE_URL}images/products/zipi-controller/frontpage/controller.jpeg`;
+
+/* ------------------------------------------------------------------ *
+ * ZIPI Controller manifest helpers (files verified on disk in
+ * public/images/products/zipi-controller/ — see manifest.json there).
+ * ------------------------------------------------------------------ */
+const controllerAssetBase = `${import.meta.env.BASE_URL}images/products/zipi-controller/`;
+const controllerAsset = (relativePath) =>
+  `${controllerAssetBase}${String(relativePath).replace(/^\/+/, '')}`;
+
+/** Expand a spin pattern (e.g. "spin/frame_{index}.png") into concrete frame URLs. */
+const buildControllerSpinFrames = (spin) => {
+  if (!spin || !spin.pattern || !(Number(spin.count) > 0)) return [];
+  const count = Math.min(Number(spin.count), 360);
+  return Array.from({ length: count }, (_, index) =>
+    controllerAsset(
+      String(spin.pattern).replace(/\{index\}/g, String(index)).replace(/\{i\}/g, String(index))
+    )
+  );
+};
+
+const controllerColourways = (
+  Array.isArray(controllerManifest.colourways) ? controllerManifest.colourways : []
+)
+  .filter((colourway) => colourway && colourway.id && Array.isArray(colourway.views) && colourway.views.length > 0)
+  .map((colourway) => {
+    const frames = buildControllerSpinFrames(colourway.spin);
+    return {
+      id: colourway.id,
+      name: colourway.name || colourway.id,
+      palette:
+        Array.isArray(colourway.palette) && colourway.palette.length > 0
+          ? colourway.palette
+          : ['#00C8E8'],
+      views: colourway.views
+        .filter((view) => view && view.id && view.src)
+        .map((view) => ({
+          id: view.id,
+          label: view.label || view.id,
+          src: controllerAsset(view.src),
+          // Stage background for the Design prototype tab: a view may declare
+          // its own "background", otherwise the pack-level default applies.
+          // "white" (or an absent value inside this manifest) selects the light
+          // studio plate; "transparent" selects the dark spotlight stage.
+          background: view.background || controllerManifest.background || 'white',
+        })),
+      spin: {
+        count: frames.length,
+        frames,
+        degreesPerFrame: frames.length > 0 ? 360 / frames.length : 0,
+      },
+    };
+  });
+
+const controllerPrototypePhotos = (
+  Array.isArray(controllerManifest.prototype) ? controllerManifest.prototype : []
+)
+  .filter((photo) => photo && photo.src)
+  .map((photo, index) => ({
+    id: photo.id || `prototype-${index + 1}`,
+    label: photo.label || `Prototype photo ${index + 1}`,
+    src: controllerAsset(photo.src),
+  }));
+
+/**
+ * Single card/thumbnail preview for the ZIPI Controller, picked from the
+ * manifest's prototype photo list: the file whose name contains
+ * "direct_front" wins, else "front_left_three_quarter", else the first entry.
+ * Every card surface (listing, home rows, spotlight, search, wishlist,
+ * related, cart and compare) and the enquiry/quote modal thumbnail resolve
+ * through `product.cardImage`, which reads this constant — so there is
+ * exactly one preview URL for the product.
+ */
+const pickControllerPreview = () => {
+  const sources = (Array.isArray(controllerManifest.prototype) ? controllerManifest.prototype : [])
+    .map((photo) => (photo && typeof photo.src === 'string' ? photo.src : ''))
+    .filter(Boolean);
+  const named = (needle) =>
+    sources.find((src) => src.toLowerCase().includes(needle));
+  return named('direct_front') || named('front_left_three_quarter') || sources[0] || '';
+};
+
+export const CONTROLLER_PREVIEW = controllerAsset(pickControllerPreview());
+
 const PRODUCT_DATA = [
     // ==========================================
     // COMPACT FPV
@@ -1536,10 +1625,11 @@ const PRODUCT_DATA = [
         name: 'Zipi Controller',
         category: 'controllers',
         hardwareType: 'controller',
-        subCategory: 'Professional Handheld',
-        tagline: 'Mission-ready remote controller with daylight-readable touchscreen and encrypted long-range datalink.',
-        shortDescription: 'Professional remote controller with encrypted datalink, daylight touchscreen, and dual joysticks for precise UAV command.',
-        description: 'The Zipi Controller is a professional-grade remote controller designed for defence, agriculture, and enterprise UAV operations. Featuring a daylight-readable touchscreen, dual industrial hall-effect joysticks with blue ring accents, custom C1/C2 buttons, and an encrypted long-range datalink, it delivers precise command and telemetry for agriculture drones, surveillance drones, FPV drones, defence and military drones, underwater drones, robotics, and training institutes. Dual antennas ensure robust link diversity, while the blue accent light strip provides at-a-glance link status.',
+        subCategory: 'Handheld Controller',
+        subtitle: 'Handheld Remote Controller',
+        tagline: 'Handheld controller with a built-in display and thumbsticks in two side modules.',
+        shortDescription: 'Handheld remote controller with a built-in display, two antennas and thumbsticks in two side modules.',
+        description: 'Handheld remote controller with a built-in display, two antennas and thumbsticks in two side modules. Specifications are to be confirmed.',
         price: 'Send inquiry',
         isQuoteRequired: true,
         currency: 'Rs',
@@ -1547,7 +1637,15 @@ const PRODUCT_DATA = [
         reviewCount: 0,
         image: zipiControllerImage,
         gallery: [zipiControllerImage],
-        imageAlt: 'Zipi Controller remote controller with dual joysticks and touchscreen',
+        imageAlt: 'Zipi Controller remote controller with two thumbsticks and a display',
+        // Manifest-driven media: views come from the selected colourway, and
+        // `image` above stays on disk purely as the onError fallback.
+        views: controllerColourways[0]?.views || [],
+        colourways: controllerColourways,
+        prototypePhotos: controllerPrototypePhotos,
+        // One preview for every card surface and the enquiry/quote thumbnail:
+        // picked from the manifest prototype list (see CONTROLLER_PREVIEW).
+        cardImage: CONTROLLER_PREVIEW,
         colors: [{ name: 'Graphite Black', hex: '#151a20' }],
         badge: 'NEW',
         stock: 10,
@@ -1563,7 +1661,7 @@ const PRODUCT_DATA = [
             'Training institutes and government projects'
         ],
         specs: {
-            display: 'Touchscreen (daylight-readable)',
+            display: 'Touchscreen',
             transmissionRange: 'To be confirmed',
             batteryLife: 'To be confirmed',
             compatibleDrones: 'Agriculture drones, Surveillance drones, FPV drones, Defence drones, Underwater drones, Robotics platforms',
@@ -1572,14 +1670,22 @@ const PRODUCT_DATA = [
             connectivity: 'Dual-band, USB-C, Dual antennas',
             operatingTemperature: 'To be confirmed',
         },
+        // Parts visible in the photos — the only chips shown for this product.
+        features: [
+            'Two antennas',
+            'Display',
+            'Two thumbsticks',
+            'Four buttons on the left module',
+            'Round button on the right module',
+            'Blue bottom strip with port',
+        ],
         highlights: [
-            'Daylight-readable touchscreen with mission planning interface',
-            'Dual industrial hall-effect joysticks with blue ring accents',
-            'Custom C1 / C2 programmable buttons',
-            'Dual antennas for link diversity',
-            'Blue accent light strip for link status',
-            'ZIPI branding',
-            'Encrypted long-range datalink',
+            'Two antennas',
+            'Display',
+            'Two thumbsticks',
+            'Four buttons on the left module',
+            'Round button on the right module',
+            'Blue bottom strip with port',
         ],
     },
     // ==========================================

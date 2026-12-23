@@ -391,6 +391,11 @@
     background-size: 220% 100%;
     animation: zipi-shimmer 1.7s linear infinite;
   }
+  /* Outgoing layer of the 250ms colourway cross-fade on the photo stage. */
+  .zipi-xfade-out {
+    animation: zipi-xfade-out 250ms ease forwards;
+    will-change: opacity;
+  }
   .zipi-card-glow {
     transition:
       border-color 180ms ease,
@@ -415,6 +420,15 @@
   }
   100% {
     background-position: -80% 0;
+  }
+}
+
+@keyframes zipi-xfade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 

@@ -14,6 +14,7 @@ import {
 import { PRODUCTS, getProduct, hasProductViews, CATEGORY_LABELS } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import { getCardBadge, getGroupedSpecs, shouldRequestSpecSheet } from '@/lib/productMeta';
+import { ENABLE_PRIMITIVE_3D } from '@/lib/viewerFlags';
 import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Reveal } from '@/components/motion';
@@ -23,6 +24,13 @@ import ProductCard from '@/components/product/ProductCard';
 import Footer from '@/components/layout/Footer';
 
 const ProductPhotoPage = lazy(() => import('@/pages/ProductPhotoPage'));
+// 3D viewer loads in its own chunk, and only ever renders on the ZIPI
+// Controller product page (see supports3DViewer below).
+const ControllerViewer3D = lazy(() => import('@/components/product/ControllerViewer3D'));
+
+// The primitive 3D viewer is enabled: the shared gate lives in
+// lib/viewerFlags so the product-page "3D view" tab and the showcase toggle
+// below can never disagree (ENABLE_PRIMITIVE_3D = true).
 
 const DETAIL_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -131,6 +139,10 @@ function LegacyShowcasePage({ product }) {
 
   const [specTab, setSpecTab] = useState('specs');
   const [copied, setCopied] = useState(false);
+  // Media tab next to the photo gallery: PHOTO stays the default; the real-time
+  // 3D viewer exists only on the ZIPI Controller product page.
+  const [mediaMode, setMediaMode] = useState('photo');
+  const supports3DViewer = ENABLE_PRIMITIVE_3D && product.id === 'zipi-controller';
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -186,18 +198,65 @@ function LegacyShowcasePage({ product }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-7 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 border-b border-[#101B2A] pb-3">
-              <span className="text-xs font-mono uppercase tracking-widest text-[#AAB7C7]">
-                GALLERY, ZOOM &amp; HOTSPOTS
+              <span className="min-w-0 truncate text-xs font-mono uppercase tracking-widest text-[#AAB7C7]">
+                {mediaMode === '3d' ? 'REAL-TIME 3D VIEW' : 'GALLERY, ZOOM & HOTSPOTS'}
               </span>
+              {supports3DViewer && (
+                <div
+                  role="tablist"
+                  aria-label="Gallery media mode"
+                  className="flex shrink-0 items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mediaMode === 'photo'}
+                    onClick={() => setMediaMode('photo')}
+                    className={`zipi-press rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                      mediaMode === 'photo'
+                        ? 'border-[#00C8E8] bg-[#00C8E8]/15 text-[#00C8E8]'
+                        : 'border-white/10 bg-white/[0.04] text-[#AAB7C7] hover:border-cyan-400/50 hover:text-white'
+                    }`}
+                  >
+                    Photo
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mediaMode === '3d'}
+                    onClick={() => setMediaMode('3d')}
+                    className={`zipi-press rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                      mediaMode === '3d'
+                        ? 'border-[#00C8E8] bg-[#00C8E8]/15 text-[#00C8E8]'
+                        : 'border-white/10 bg-white/[0.04] text-[#AAB7C7] hover:border-cyan-400/50 hover:text-white'
+                    }`}
+                  >
+                    3D View
+                  </button>
+                </div>
+              )}
             </div>
 
-            <motion.div layoutId={sharedLayoutId} className="relative">
-              <ProductGallery
-                product={product}
-                activeColorHex={activeColorObj?.hex}
-                className="shadow-2xl"
-              />
-            </motion.div>
+            {mediaMode === '3d' && supports3DViewer ? (
+              <Suspense
+                fallback={
+                  <div
+                    aria-hidden="true"
+                    className="h-[60dvh] max-h-[620px] min-h-[300px] w-full animate-pulse rounded-3xl border border-[#101B2A] bg-[#07111F]"
+                  />
+                }
+              >
+                <ControllerViewer3D product={product} />
+              </Suspense>
+            ) : (
+              <motion.div layoutId={sharedLayoutId} className="relative">
+                <ProductGallery
+                  product={product}
+                  activeColorHex={activeColorObj?.hex}
+                  className="shadow-2xl"
+                />
+              </motion.div>
+            )}
           </div>
 
           <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col gap-6 rounded-3xl border border-white/10 bg-[#0b1a2c]/85 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">

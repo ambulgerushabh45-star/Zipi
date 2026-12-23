@@ -5,6 +5,7 @@ import { FileText, Send, X, CheckCircle2, Building2, User, Mail, Phone, AlertCir
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useAuth } from '@/context/AuthContext';
 import { submitInquiry } from '@/lib/api';
+import { getProductCardImage, wantsStudioPlate } from '@/lib/productMeta';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -151,6 +152,10 @@ export default function QuoteModal({ product, open, onClose }) {
 
   if (!product) return null;
   const isEnquiryOnly = Boolean(product.enquiryOnly);
+  // Single preview used by every card surface; the enquiry thumbnail follows
+  // it so the modal shows the same photo as the catalog cards.
+  const thumbSrc = getProductCardImage(product) || product.image || '';
+  const thumbPlate = wantsStudioPlate(thumbSrc);
 
   return (
     <AnimatePresence>
@@ -257,7 +262,23 @@ export default function QuoteModal({ product, open, onClose }) {
                 </div>
 
                 <div className="mt-4 flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-                  <img src={product.image} alt={product.name} className="h-16 w-16 rounded-xl object-cover bg-neutral-900 border border-white/10 flex-shrink-0" />
+                  <img
+                    src={thumbSrc}
+                    alt={product.name}
+                    className={`h-16 w-16 shrink-0 rounded-xl border ${
+                      thumbPlate
+                        ? 'object-contain p-1 border-black/10'
+                        : 'object-cover bg-neutral-900 border-white/10'
+                    }`}
+                    style={
+                      thumbPlate
+                        ? {
+                            background: 'linear-gradient(180deg, #F4F7FA 0%, #E6ECF2 100%)',
+                            boxShadow: 'inset 0 1px 6px rgba(14,32,54,0.14)',
+                          }
+                        : undefined
+                    }
+                  />
                   <div className="min-w-0">
                     <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-300">
                       SKU: {product.id.toUpperCase()}

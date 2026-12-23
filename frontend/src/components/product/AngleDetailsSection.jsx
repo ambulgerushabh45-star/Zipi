@@ -9,6 +9,7 @@ import useStaticMode from '@/hooks/useStaticMode';
  */
 export default function AngleDetailsSection({
   product,
+  views: viewsOverride = null,
   activeViewId,
   onSelectView,
   idPrefix = 'product',
@@ -17,13 +18,14 @@ export default function AngleDetailsSection({
   const staticMode = useStaticMode();
   const [revealedIds, setRevealedIds] = useState(() => new Set());
 
-  const views = useMemo(
-    () =>
-      Array.isArray(product?.views)
-        ? product.views.filter((view) => view && view.id && view.label)
-        : [],
-    [product]
-  );
+  const views = useMemo(() => {
+    const source = Array.isArray(viewsOverride)
+      ? viewsOverride
+      : Array.isArray(product?.views)
+        ? product.views
+        : [];
+    return source.filter((view) => view && view.id && view.label);
+  }, [viewsOverride, product]);
 
   const hotspots = useMemo(
     () => (Array.isArray(product?.hotspots) ? product.hotspots : []),
@@ -100,7 +102,9 @@ export default function AngleDetailsSection({
     }
   }, [activeViewId, staticMode]);
 
-  if (cards.length === 0) return null;
+  // Nothing to list when the product has no mapped hotspots (e.g. the ZIPI
+  // Controller concept renders): the section would only repeat empty cards.
+  if (cards.length === 0 || hotspots.length === 0) return null;
   const headingId = `${idPrefix}-angle-details-heading`;
 
   return (

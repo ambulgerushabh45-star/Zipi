@@ -59,6 +59,7 @@ export default function RevealCinematic({
   mode = 'modal',
   initialView = null,
   defaultMode = 'hologram',
+  views = null,
 }) {
   const product = getProduct(productId);
   if (!product) return null;
@@ -67,6 +68,7 @@ export default function RevealCinematic({
     <RevealExperience
       key={`${product.id}:${mode}:${defaultMode}`}
       product={product}
+      views={views}
       origin={origin}
       onClose={onClose}
       onExit={onExit}
@@ -79,6 +81,7 @@ export default function RevealCinematic({
 
 function RevealExperience({
   product,
+  views: viewsOverride = null,
   origin,
   onClose,
   onExit,
@@ -134,11 +137,17 @@ function RevealExperience({
   const deviceTiltCapable = !staticMode && isTouch && !calibrateEnabled;
 
   const views = useMemo(() => {
-    const source = Array.isArray(product.views) ? product.views : [];
+    // An explicit views list (e.g. the selected colourway's views on the
+    // ZIPI Controller) wins over the product's own views.
+    const source = Array.isArray(viewsOverride)
+      ? viewsOverride
+      : Array.isArray(product.views)
+        ? product.views
+        : [];
     return source.filter(
       (view) => view && view.id && typeof view.src === 'string' && view.src.trim()
     );
-  }, [product]);
+  }, [viewsOverride, product]);
 
   const displayViews = useMemo(() => {
     if (views.length > 0) return views;

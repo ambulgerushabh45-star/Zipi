@@ -5,18 +5,30 @@ import { ChevronLeft, Eye, FileText, Share2 } from 'lucide-react';
 import { getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import { shouldRequestSpecSheet } from '@/lib/productMeta';
+import { ENABLE_PRIMITIVE_3D } from '@/lib/viewerFlags';
 import useDeviceProfile from '@/hooks/useDeviceProfile';
 import useIdlePreload from '@/hooks/useIdlePreload';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import AngleDetailsSection from '@/components/product/AngleDetailsSection';
 import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 import QuoteModal from '@/components/common/QuoteModal';
+import ColourOptions from '@/components/product/ColourOptions';
 
 const RevealCinematic = lazy(() => import('@/components/showcase/RevealCinematic'));
+// Every tab loads its viewer chunk only when the tab opens: Spin and
+// Prototype photos first, the real-time 3D viewer in its own chunk last.
+const SpinViewer = lazy(() => import('@/components/product/SpinViewer'));
+const PrototypeGallery = lazy(() => import('@/components/product/PrototypeGallery'));
+const ControllerViewer3D = lazy(() => import('@/components/product/ControllerViewer3D'));
+
+// Canonical order for the Design prototype view buttons: Front, Angle, Left,
+// Right, Back, Top. Only the views a colourway actually ships are rendered,
+// so a view whose file is missing simply leaves its button out.
+const VIEW_ORDER = ['front', 'angle', 'left', 'right', 'back', 'top'];
 
 function getProductViews(product) {
   if (!Array.isArray(product?.views)) return [];
-  return product.views.filter(
+  const valid = product.views.filter(
     (view) =>
       view &&
       view.id &&
@@ -24,16 +36,62 @@ function getProductViews(product) {
       typeof view.src === 'string' &&
       view.src.trim()
   );
+  return [...valid].sort((a, b) => {
+    const aIndex = VIEW_ORDER.indexOf(a.id);
+    const bIndex = VIEW_ORDER.indexOf(b.id);
+    return (aIndex < 0 ? VIEW_ORDER.length : aIndex) - (bIndex < 0 ? VIEW_ORDER.length : bIndex);
+  });
 }
+
+// Noun used by the inspect hint: drones say "drone", everything else names
+// its own hardware type so a controller never reads as a drone.
+const INSPECT_NOUNS = {
+  drone: 'drone',
+  controller: 'controller',
+  gcs: 'ground station',
+  avionics: 'system',
+  accessory: 'product',
+};
 
 export default function ProductPhotoPage() {
   const { id } = useParams();
   const product = getProduct(id);
-  const views = useMemo(() => getProductViews(product), [product]);
 
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const productViews = useMemo(() => getProductViews(product), [product]);
+  const colourways = useMemo(
+    () =>
+      Array.isArray(product?.colourways)
+        ? product.colourways.filter(
+            (colourway) =>
+              colourway && colourway.id && Array.isArray(colourway.views) && colourway.views.length > 0
+          )
+        : [],
+    [product]
+  );
+  const prototypePhotos = useMemo(
+    () => (Array.isArray(product?.prototypePhotos) ? product.prototypePhotos.filter((photo) => photo && photo.src) : []),
+    [product]
+  );
+
+  // Selected colourway kept in ?colour= so the choice is shareable.
+  const [colourId, setColourId] = useState(() => {
+    const requested = searchParams.get('colour');
+    return requested && colourways.some((colourway) => colourway.id === requested)
+      ? requested
+      : colourways[0]?.id || null;
+  });
+  const activeColourway =
+    colourways.find((colourway) => colourway.id === colourId) || colourways[0] || null;
+  // Views shown on stage: the selected colourway's manifest views, or the
+  // product's own views when it has no colourways (e.g. the Nano Drone).
+  const views = useMemo(
+    () => (colourways.length > 0 ? getProductViews(activeColourway) : productViews),
+    [colourways, activeColourway, productViews]
+  );
 
   const prefersReducedMotion = useReducedMotion();
   const { isDesktop, isTouch, saveData, slowConnection } = useDeviceProfile();
@@ -55,6 +113,50 @@ export default function ProductPhotoPage() {
     : '';
   useDocumentTitle(product ? product.name : 'Product Not Found', productDescription || undefined);
 
+  // Media tabs above the stage, always in this order: Actual photos (the
+  // manifest's prototype shots) is the default, then Design prototype (render
+  // views + colour options), then the lazy 3D view. Spin only appears when
+  // the manifest ships spin frames — this pack ships none, so it stays hidden.
+  const spinAvailable = useMemo(
+    () =>
+      colourways.some(
+        (colourway) => Array.isArray(colourway.spin?.frames) && colourway.spin.frames.length > 0
+      ),
+    [colourways]
+  );
+  const supports3DTab = Boolean(ENABLE_PRIMITIVE_3D && product?.id === 'zipi-controller');
+  const mediaTabs = useMemo(() => {
+    const tabs = [];
+    if (prototypePhotos.length > 0) tabs.push({ id: 'actual', label: 'Actual photos' });
+    if (views.length > 0) tabs.push({ id: 'design', label: 'Design prototype' });
+    if (supports3DTab) tabs.push({ id: '3d', label: '3D view' });
+    if (spinAvailable) tabs.push({ id: 'spin', label: 'Spin' });
+    return tabs;
+  }, [prototypePhotos.length, views, supports3DTab, spinAvailable]);
+
+  // ?tab=actual|design|3d is the single source of truth, so a tab is
+  // shareable and browser Back walks it. An absent or unknown value falls
+  // back to the first tab — Actual photos.
+  const requestedTab = searchParams.get('tab');
+  const activeMediaTab = useMemo(() => {
+    if (requestedTab && mediaTabs.some((tab) => tab.id === requestedTab)) return requestedTab;
+    return mediaTabs[0]?.id || '';
+  }, [requestedTab, mediaTabs]);
+
+  const selectTab = useCallback(
+    (tabId) => {
+      if (!tabId || tabId === activeMediaTab) return;
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', tabId);
+      const nextSearch = next.toString();
+      navigate(
+        { pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : '' },
+        { replace: true }
+      );
+    },
+    [activeMediaTab, location.pathname, navigate, searchParams]
+  );
+
   const [activeViewIndex, setActiveViewIndex] = useState(() => {
     const requested = searchParams.get('view');
     const index = views.findIndex((view) => view.id === requested);
@@ -68,11 +170,21 @@ export default function ProductPhotoPage() {
   const isReveal = searchParams.get('reveal') === '1' || isHologramDirect;
   const revealDefaultMode = isHologramDirect ? 'hologram' : 'photo';
 
+  // What the stage currently displays. It lags `activeView` only during a
+  // colourway cross-fade so the outgoing photo stays visible until the
+  // incoming one has decoded (no blank flash).
+  const [stageView, setStageView] = useState(activeView);
+  const [crossfadeFrom, setCrossfadeFrom] = useState(null);
+  const colourSwitchRef = useRef(false);
+  const crossfadeTimerRef = useRef(null);
+
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [revealOrigin, setRevealOrigin] = useState(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
-  const [loadedViews, setLoadedViews] = useState(() => new Set());
+  // Decoded sources (keyed by src, so the same view id in two colourways
+  // never collides).
+  const [loadedSrcs, setLoadedSrcs] = useState(() => new Set());
   const stagePhotoRef = useRef(null);
   const openedFromStage1Ref = useRef(false);
   const normalizedHistoryRef = useRef(false);
@@ -84,18 +196,28 @@ export default function ProductPhotoPage() {
   const wasRevealRef = useRef(isReveal);
   const shareTimerRef = useRef(null);
 
-  const markViewLoaded = useCallback((viewId) => {
-    if (!viewId) return;
-    setLoadedViews((prev) => {
-      if (prev.has(viewId)) return prev;
+  const markSrcLoaded = useCallback((src) => {
+    if (!src) return;
+    setLoadedSrcs((prev) => {
+      if (prev.has(src)) return prev;
       const next = new Set(prev);
-      next.add(viewId);
+      next.add(src);
       return next;
     });
   }, []);
 
-  const activeViewLoaded = Boolean(activeView && loadedViews.has(activeView.id));
-  useIdlePreload(views, loadedViews.size > 0, markViewLoaded);
+  // useIdlePreload reports view ids; resolve them against the current views.
+  const markViewLoaded = useCallback(
+    (viewId) => {
+      const view = views.find((item) => item.id === viewId);
+      if (view) markSrcLoaded(view.src);
+    },
+    [views, markSrcLoaded]
+  );
+
+  const stageViewLoaded = Boolean(stageView && loadedSrcs.has(stageView.src));
+  const activeViewLoaded = Boolean(activeView && loadedSrcs.has(activeView.src));
+  useIdlePreload(views, loadedSrcs.size > 0, markViewLoaded);
 
   useEffect(
     () => () => {
@@ -103,6 +225,7 @@ export default function ProductPhotoPage() {
       if (historyNormalizeTimerRef.current) {
         window.clearTimeout(historyNormalizeTimerRef.current);
       }
+      if (crossfadeTimerRef.current) window.clearTimeout(crossfadeTimerRef.current);
     },
     []
   );
@@ -116,6 +239,67 @@ export default function ProductPhotoPage() {
       setActiveViewIndex((current) => (current === index ? current : index));
     }
   }, [searchParams, views]);
+
+  // Follow external ?colour= changes (direct links, browser history).
+  useEffect(() => {
+    const requested = searchParams.get('colour');
+    if (!requested || requested === colourId) return;
+    const nextColourway = colourways.find((colourway) => colourway.id === requested);
+    if (!nextColourway) return;
+    colourSwitchRef.current = true;
+    setColourId(requested);
+    const nextViews = getProductViews(nextColourway);
+    setActiveViewIndex((current) => {
+      const currentId = views[current]?.id;
+      const match = nextViews.findIndex((view) => view.id === currentId);
+      return match >= 0 ? match : 0;
+    });
+  }, [searchParams, colourId, colourways, views]);
+
+  // Colourway cross-fade: keep the outgoing photo on stage until the incoming
+  // one has decoded, then dissolve over 250ms (no blank flash).
+  useEffect(() => {
+    if (!activeView) return;
+    if (!stageView) {
+      setStageView(activeView);
+      return;
+    }
+    if (stageView.src === activeView.src) return;
+    if (!colourSwitchRef.current || staticMode) {
+      colourSwitchRef.current = false;
+      setStageView(activeView);
+      setCrossfadeFrom(null);
+      return;
+    }
+    colourSwitchRef.current = false;
+    let cancelled = false;
+    let revealed = false;
+    const outgoing = stageView;
+    const reveal = () => {
+      if (revealed || cancelled) return;
+      revealed = true;
+      setCrossfadeFrom(outgoing);
+      setStageView(activeView);
+      markSrcLoaded(activeView.src);
+      if (crossfadeTimerRef.current) window.clearTimeout(crossfadeTimerRef.current);
+      crossfadeTimerRef.current = window.setTimeout(() => setCrossfadeFrom(null), 320);
+    };
+    const incoming = new Image();
+    incoming.decoding = 'async';
+    incoming.onload = () => {
+      if (typeof incoming.decode === 'function') {
+        incoming.decode().then(reveal).catch(reveal);
+      } else {
+        reveal();
+      }
+    };
+    incoming.onerror = reveal;
+    incoming.src = activeView.src;
+    if (incoming.complete) reveal();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, stageView, staticMode, markSrcLoaded]);
 
   // Direct links to ?reveal=1 normalize history once so browser Back returns
   // to the Stage 1 photo URL instead of leaving the product page.
@@ -192,6 +376,31 @@ export default function ProductPhotoPage() {
       );
     },
     [location.pathname, navigate, searchParams, views]
+  );
+
+  // Pick a concept colourway: stage cross-fades to that colourway's views and
+  // the choice is written to ?colour= (replace, so history stays clean).
+  const selectColour = useCallback(
+    (nextColourId) => {
+      if (!nextColourId || nextColourId === colourId) return;
+      const nextColourway = colourways.find((colourway) => colourway.id === nextColourId);
+      if (!nextColourway) return;
+      colourSwitchRef.current = true;
+      setColourId(nextColourId);
+      const nextViews = getProductViews(nextColourway);
+      const matchIndex = nextViews.findIndex((view) => view.id === activeViewId);
+      const resolvedIndex = matchIndex >= 0 ? matchIndex : 0;
+      setActiveViewIndex(resolvedIndex);
+      const next = new URLSearchParams(searchParams);
+      next.set('colour', nextColourId);
+      if (nextViews[resolvedIndex]) next.set('view', nextViews[resolvedIndex].id);
+      const nextSearch = next.toString();
+      navigate(
+        { pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : '' },
+        { replace: true }
+      );
+    },
+    [activeViewId, colourId, colourways, location.pathname, navigate, searchParams]
   );
 
   const openReveal = (event) => {
@@ -313,6 +522,13 @@ export default function ProductPhotoPage() {
   if (!product || !activeView) return null;
 
   const headerOffset = 'calc(var(--site-header-h) + 24px)';
+  // Design prototype stage backdrop: a manifest "white" background (the pack
+  // default) gets the light studio plate; "transparent" renders keep the dark
+  // spotlight stage. Products with no manifest have no background at all and
+  // therefore keep the dark stage they always had.
+  const stagePlate = stageView?.background === 'white';
+  // The inspect hint names the hardware instead of calling every product a drone.
+  const inspectNoun = INSPECT_NOUNS[product.hardwareType] || 'product';
 
   const stage1Page = (
     <div
@@ -362,6 +578,46 @@ export default function ProductPhotoPage() {
           {/* Stage 1: photo stage, thumbnails, inspect hint */}
           <div className="min-w-0 lg:col-span-7 xl:col-span-8">
             <div className="relative mx-auto w-full min-w-0 max-w-[min(100%,560px)] lg:mx-0 lg:max-w-[640px]">
+              {/* Media tabs: Actual photos first, then Design prototype and
+                  the lazy 3D view; Spin only when the manifest lists frames. */}
+              {mediaTabs.length > 1 && (
+                <div
+                  role="tablist"
+                  aria-label="Product media views"
+                  className="no-scrollbar mb-4 flex min-w-0 items-center gap-2 overflow-x-auto"
+                >
+                  {mediaTabs.map((tab) => {
+                    const isActive = activeMediaTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        id={`media-tab-${tab.id}`}
+                        aria-selected={isActive}
+                        aria-controls={`media-panel-${tab.id}`}
+                        onClick={() => selectTab(tab.id)}
+                        className={`zipi-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                          isActive
+                            ? 'border-[#00C8E8] bg-[#00C8E8]/15 text-[#00C8E8] shadow-[0_0_18px_rgba(0,200,232,0.25)]'
+                            : 'border-white/10 bg-white/[0.04] text-[#AAB7C7] hover:border-cyan-400/50 hover:text-white'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div
+                role="tabpanel"
+                id={`media-panel-${activeMediaTab}`}
+                aria-labelledby={`media-tab-${activeMediaTab}`}
+                className="min-w-0"
+              >
+              {activeMediaTab === 'design' && (
+              <>
               <button
                 ref={stagePhotoRef}
                 type="button"
@@ -369,27 +625,59 @@ export default function ProductPhotoPage() {
                 onPointerMove={handleStagePointerMove}
                 onPointerLeave={resetTilt}
                 onPointerCancel={resetTilt}
-                aria-label={`Click the drone to inspect — open interactive reveal for ${product.name}`}
+                aria-label={`Click the ${inspectNoun} to inspect — open interactive reveal for ${product.name}`}
                 style={{ scrollMarginTop: headerOffset }}
-                className="zipi-photo-stage zipi-card-glow group relative block aspect-square w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-3xl border border-cyan-400/25 bg-[#040910] text-left shadow-[0_0_60px_rgba(0,200,232,0.12)] outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300"
+                className={`zipi-photo-stage group relative block aspect-square w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-3xl text-left outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                  stagePlate
+                    ? 'border border-black/10 shadow-[0_18px_44px_rgba(10,25,45,0.20)]'
+                    : 'zipi-card-glow border border-cyan-400/25 bg-[#040910] shadow-[0_0_60px_rgba(0,200,232,0.12)]'
+                }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 block"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 50% 38%, rgba(0,200,232,0.16) 0%, transparent 58%), linear-gradient(180deg, #07111f 0%, #040910 100%)',
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 block opacity-30"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(rgba(0,200,232,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,200,232,0.08) 1px, transparent 1px)',
-                    backgroundSize: '32px 32px',
-                  }}
-                />
+                {stagePlate ? (
+                  /* Light studio plate for white-background renders: rounded,
+                     #F4F7FA → #E6ECF2 gradient, soft inner shadow and a faint
+                     floor shadow the product sits on. */
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 block"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 58% 22% at 50% 86%, rgba(14,32,54,0.20) 0%, rgba(14,32,54,0) 72%), linear-gradient(180deg, #F4F7FA 0%, #E6ECF2 100%)',
+                      boxShadow:
+                        'inset 0 3px 16px rgba(14,32,54,0.16), inset 0 0 0 1px rgba(14,32,54,0.08)',
+                    }}
+                  />
+                ) : (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 block"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 38%, rgba(0,200,232,0.16) 0%, transparent 58%), linear-gradient(180deg, #07111f 0%, #040910 100%)',
+                      }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 block opacity-30"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(rgba(0,200,232,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,200,232,0.08) 1px, transparent 1px)',
+                        backgroundSize: '32px 32px',
+                      }}
+                    />
+                  </>
+                )}
+
+                {/* Provenance tag on the Design prototype stage */}
+                {colourways.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-3 z-[14] rounded-full border border-cyan-400/40 bg-[#040910]/85 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-300 backdrop-blur"
+                  >
+                    Design prototype · concept render
+                  </span>
+                )}
 
                 {/* Shared image-sized wrapper: photo fills the exact square box */}
                 <span
@@ -397,26 +685,32 @@ export default function ProductPhotoPage() {
                   style={{ perspective: '1100px' }}
                 >
                   <span className="zipi-photo-frame block">
-                    {/* Contact shadow reacting to the idle float */}
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute bottom-[9%] left-1/2 z-[3] block h-[6.5%] w-[58%] -translate-x-1/2 rounded-[50%] bg-black/75 blur-xl ${
-                        staticMode ? 'opacity-50' : 'zipi-stage-shadow'
-                      }`}
-                    />
-
-                    {/* Dark shimmer placeholder until the active view decodes */}
-                    {!activeViewLoaded && (
+                    {/* Contact shadow reacting to the idle float. The light
+                        studio plate carries its own floor shadow, so it is
+                        only drawn on the dark stage. */}
+                    {!stagePlate && (
                       <span
                         aria-hidden="true"
-                        className="zipi-shimmer pointer-events-none absolute inset-0 z-[12] block"
+                        className={`pointer-events-none absolute bottom-[9%] left-1/2 z-[3] block h-[6.5%] w-[58%] -translate-x-1/2 rounded-[50%] bg-black/75 blur-xl ${
+                          staticMode ? 'opacity-50' : 'zipi-stage-shadow'
+                        }`}
+                      />
+                    )}
+
+                    {/* Placeholder until the stage view decodes */}
+                    {!stageViewLoaded && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 z-[12] block ${
+                          stagePlate ? 'animate-pulse bg-[#EDF2F7]' : 'zipi-shimmer'
+                        }`}
                       />
                     )}
 
                     <span
                       className="relative block h-full w-full"
                       style={
-                        pointerTiltEnabled && activeViewLoaded
+                        pointerTiltEnabled && stageViewLoaded
                           ? {
                               transform: `perspective(1100px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
                               transition: 'transform 180ms ease-out',
@@ -431,30 +725,50 @@ export default function ProductPhotoPage() {
                         }`}
                       >
                         <img
-                          key={activeView.id}
-                          src={activeView.src}
-                          alt={`${product.name} — ${activeView.label} view`}
+                          key={stageView.src}
+                          src={stageView.src}
+                          alt={`${product.name} — ${stageView.label} view`}
                           draggable="false"
                           decoding="async"
                           onLoad={(event) => {
                             const image = event.currentTarget;
-                            const finish = () => markViewLoaded(activeView.id);
+                            const finish = () => markSrcLoaded(stageView.src);
                             if (typeof image.decode === 'function') {
                               image.decode().then(finish).catch(finish);
                             } else {
                               finish();
                             }
                           }}
-                          onError={() => markViewLoaded(activeView.id)}
+                          onError={() => markSrcLoaded(stageView.src)}
                           className={`pointer-events-none block h-auto w-full aspect-square select-none transition-opacity duration-300 ${
-                            activeViewLoaded ? 'opacity-100' : 'opacity-0'
+                            stageViewLoaded ? 'opacity-100' : 'opacity-0'
                           }`}
                         />
                       </span>
                     </span>
+
+                    {/* Outgoing photo of a colourway cross-fade (250ms dissolve) */}
+                    {crossfadeFrom && (
+                      <img
+                        key={`xfade-${crossfadeFrom.src}`}
+                        src={crossfadeFrom.src}
+                        alt=""
+                        aria-hidden="true"
+                        draggable="false"
+                        decoding="async"
+                        className="zipi-xfade-out pointer-events-none absolute inset-0 z-[13] block h-full w-full object-contain"
+                      />
+                    )}
                   </span>
                 </span>
               </button>
+
+              {/* Colour options under the stage (concept renders from the manifest) */}
+              <ColourOptions
+                colourways={colourways}
+                activeId={activeColourway?.id || ''}
+                onSelect={selectColour}
+              />
 
               <div className="zipi-card-glow mt-3 w-full min-w-0 rounded-2xl border border-cyan-400/25 bg-[#08121f]/95 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -505,7 +819,7 @@ export default function ProductPhotoPage() {
               <div className="zipi-card-glow mt-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#08121f]/95 p-3">
                 <p className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-200">
                   <Eye className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
-                  <span>Click the drone to inspect</span>
+                  <span>Click the {inspectNoun} to inspect</span>
                 </p>
                 <button
                   type="button"
@@ -516,6 +830,75 @@ export default function ProductPhotoPage() {
                   <Eye className="h-4 w-4" aria-hidden="true" />
                   <span>Inspect</span>
                 </button>
+              </div>
+              </>
+              )}
+
+              {activeMediaTab === 'spin' && (
+                <>
+                  <Suspense
+                    fallback={
+                      <div
+                        aria-hidden="true"
+                        className="aspect-square w-full animate-pulse rounded-3xl border border-cyan-400/25 bg-[#040910]"
+                      />
+                    }
+                  >
+                    <SpinViewer
+                      frames={activeColourway?.spin?.frames || []}
+                      degreesPerFrame={activeColourway?.spin?.degreesPerFrame || 0}
+                      label={activeColourway?.name || ''}
+                      productName={product.name}
+                      staticMode={staticMode}
+                    />
+                  </Suspense>
+                </>
+              )}
+
+              {activeMediaTab === 'actual' && (
+                <>
+                  {/* Provenance tag for the shipped prototype photos */}
+                  <span className="mb-3 inline-flex rounded-full border border-cyan-400/40 bg-[#040910]/85 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-cyan-300 backdrop-blur">
+                    Actual prototype photos
+                  </span>
+                  <Suspense
+                    fallback={
+                      <div
+                        aria-hidden="true"
+                        className="aspect-square w-full animate-pulse rounded-3xl border border-cyan-400/25 bg-[#040910]"
+                      />
+                    }
+                  >
+                    <PrototypeGallery
+                      photos={prototypePhotos}
+                      productName={product.name}
+                      staticMode={staticMode}
+                    />
+                  </Suspense>
+                </>
+              )}
+
+              {activeMediaTab === '3d' && (
+                <>
+                  <Suspense
+                    fallback={
+                      <div
+                        aria-hidden="true"
+                        className="h-[60dvh] max-h-[620px] min-h-[300px] w-full animate-pulse rounded-3xl border border-cyan-400/25 bg-[#040910]"
+                      />
+                    }
+                  >
+                    {/* Own chunk: three.js never lands in the page bundle. */}
+                    <ControllerViewer3D product={product} />
+                  </Suspense>
+                  {/* The 3D view shares the same colour selection as Design. */}
+                  <ColourOptions
+                    colourways={colourways}
+                    activeId={activeColourway?.id || ''}
+                    onSelect={selectColour}
+                  />
+                </>
+              )}
               </div>
             </div>
           </div>
@@ -538,7 +921,7 @@ export default function ProductPhotoPage() {
                 {product.name}
               </h1>
               <p className="mt-1 text-sm font-medium text-cyan-200">
-                {product.subCategory || product.category}
+                {product.subtitle || product.subCategory || product.category}
               </p>
               <p className="mt-3 break-words text-sm leading-relaxed text-slate-300">
                 {product.tagline}
@@ -616,6 +999,30 @@ export default function ProductPhotoPage() {
               )}
             </section>
 
+            {Array.isArray(product.applications) && product.applications.length > 0 && (
+              <section
+                aria-labelledby="stage1-applications-heading"
+                className="zipi-card-glow w-full min-w-0 rounded-2xl border border-white/10 bg-[#08121f]/85 p-4 sm:p-5"
+              >
+                <h2
+                  id="stage1-applications-heading"
+                  className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300"
+                >
+                  Used across:
+                </h2>
+                <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5">
+                  {product.applications.map((application, index) => (
+                    <li
+                      key={`${application}-${index}`}
+                      className="max-w-full break-words rounded-full border border-cyan-400/35 bg-[#050b14]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-cyan-200"
+                    >
+                      {application}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section
               aria-labelledby="stage1-specs-heading"
               className="zipi-card-glow w-full min-w-0 rounded-2xl border border-white/10 bg-[#08121f]/85 p-4 sm:p-5"
@@ -649,15 +1056,18 @@ export default function ProductPhotoPage() {
           </div>
         </div>
 
-        <div className="mt-10">
-          <AngleDetailsSection
-            idPrefix="stage1"
-            product={product}
-            activeViewId={activeView.id}
-            onSelectView={selectView}
-            className="rounded-2xl border border-white/10 bg-[#08121f]/70 p-4 sm:p-5"
-          />
-        </div>
+        {activeMediaTab === 'design' && (
+          <div className="mt-10">
+            <AngleDetailsSection
+              idPrefix="stage1"
+              product={product}
+              views={views}
+              activeViewId={activeView.id}
+              onSelectView={selectView}
+              className="rounded-2xl border border-white/10 bg-[#08121f]/70 p-4 sm:p-5"
+            />
+          </div>
+        )}
       </div>
 
       {!isReveal && !enquiryOpen && (
@@ -699,6 +1109,7 @@ export default function ProductPhotoPage() {
           <RevealCinematic
             key={`${product.id}:stage2`}
             productId={product.id}
+            views={views}
             mode="stage2"
             defaultMode={revealDefaultMode}
             origin={revealOrigin}

@@ -86,6 +86,7 @@ export default function WishlistPage() {
                           <div className="relative h-full w-full">
                             <ProductCardImage
                               src={getProductCardImage(product)}
+                              fallbackSrc={product.image && product.image !== getProductCardImage(product) ? product.image : undefined}
                               alt={product.imageAlt || product.name}
                             />
                           </div>

@@ -1,0 +1,61 @@
+{
+  "product": "zipi-controller",
+  "assetBase": "images/products/zipi-controller/",
+  "fallback": "frontpage/controller.jpeg",
+  "background": "white",
+  "colourways": [
+    {
+      "id": "original",
+      "name": "Original",
+      "palette": ["#171d26", "#e8eef7", "#0c111a"],
+      "views": [
+        { "id": "front", "label": "Front", "src": "01_Variants_Front_View/01_ORIGINAL_Front.png", "background": "white" },
+        { "id": "angle", "label": "Angle", "src": "02_Angles_ORIGINAL/02_Front_Right_45deg.png", "background": "white" },
+        { "id": "right", "label": "Right", "src": "02_Angles_ORIGINAL/01_Right_Side_90deg.png", "background": "white" }
+      ],
+      "spin": { "count": 0, "pattern": null, "degreesPerFrame": 0 }
+    },
+    {
+      "id": "agriculture",
+      "name": "Agriculture",
+      "palette": ["#8B6B4A", "#5A432E", "#E8D9C3", "#2F5D3A"],
+      "views": [
+        { "id": "front", "label": "Front", "src": "01_Variants_Front_View/02_AGRICULTURE_Front.png", "background": "white" }
+      ],
+      "spin": { "count": 0, "pattern": null, "degreesPerFrame": 0 }
+    },
+    {
+      "id": "surveillance",
+      "name": "Surveillance",
+      "palette": ["#2B2F36", "#5B636E", "#22D3EE"],
+      "views": [
+        { "id": "front", "label": "Front", "src": "01_Variants_Front_View/03_SURVEILLANCE_Front.png", "background": "white" }
+      ],
+      "spin": { "count": 0, "pattern": null, "degreesPerFrame": 0 }
+    },
+    {
+      "id": "military",
+      "name": "Military",
+      "palette": ["#4B5320", "#8B7B5A", "#0c111a"],
+      "views": [
+        { "id": "front", "label": "Front", "src": "01_Variants_Front_View/04_MILITARY_Front.png", "background": "white" }
+      ],
+      "spin": { "count": 0, "pattern": null, "degreesPerFrame": 0 }
+    }
+  ],
+  "prototype": [
+    { "id": "proto-01", "label": "Left three-quarter I", "src": "03_Previous_Studio_Angles/01_photo1_left_three_quarter.png" },
+    { "id": "proto-02", "label": "Left three-quarter II", "src": "03_Previous_Studio_Angles/02_photo2_left_three_quarter.png" },
+    { "id": "proto-03", "label": "Left three-quarter", "src": "03_Previous_Studio_Angles/03_left_three_quarter.png" },
+    { "id": "proto-04", "label": "Rear view", "src": "03_Previous_Studio_Angles/04_rear_view.png" },
+    { "id": "proto-05", "label": "Right three-quarter", "src": "03_Previous_Studio_Angles/05_right_three_quarter.png" },
+    { "id": "proto-06", "label": "Left three-quarter (alt)", "src": "03_Previous_Studio_Angles/06_alt_left_three_quarter.png" },
+    { "id": "proto-07", "label": "Front-left three-quarter", "src": "03_Previous_Studio_Angles/07_front_left_three_quarter.png" },
+    { "id": "proto-08", "label": "Front-right three-quarter", "src": "03_Previous_Studio_Angles/08_front_right_three_quarter.png" },
+    { "id": "proto-09", "label": "Rear view (alt)", "src": "03_Previous_Studio_Angles/09_rear_view_alt.png" },
+    { "id": "proto-10", "label": "Rear view (alt 2)", "src": "03_Previous_Studio_Angles/10_rear_view_alt2.png" },
+    { "id": "proto-11", "label": "Direct front", "src": "03_Previous_Studio_Angles/11_direct_front_view.png" },
+    { "id": "proto-12", "label": "High-angle front three-quarter", "src": "03_Previous_Studio_Angles/12_high_angle_front_three_quarter.png" }
+  ],
+  "notes": "Inventory manifest authored from files verified on disk (Test-Path): 4 colourways, 6 views, 12 prototype photos, 0 spin frames. Every src is relative to assetBase and exists. views arrays are rebuilt in front, angle, left, right, back, top order from files that actually exist per colourway folder: only 01_Variants_Front_View (front, x4) and 02_Angles_ORIGINAL (angle, right) ship renders, so no left/back/top view exists for any colourway and agriculture/surveillance/military ship front only. background is \"white\" for every render (all pack PNGs are fully opaque with white studio backdrops), which selects the light studio plate on the Design prototype stage; a \"transparent\" value would select the dark spotlight stage. This pack ships no spin frame sequence: spin.count = 0 with pattern null hides the Spin tab; drop frames in later and raise the count to enable it. fallback (frontpage/controller.jpeg) is the previous card photo, kept only as an onError fallback."
+}

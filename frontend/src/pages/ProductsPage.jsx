@@ -407,7 +407,7 @@ export default function ProductsPage({ onOpenShowcase, }) {
 
                     {/* Image Area with 3D Render, Spec Chips & Quick View on Hover */}
                     <motion.div layoutId={`catalog-${product.id}`} onClick={() => onOpenShowcase(product.id)} className="relative my-4 aspect-[4/3] overflow-hidden rounded-2xl bg-[#050b14] p-4 cursor-pointer flex items-center justify-center border border-white/5 group-hover:border-white/20 transition-all">
-                      <ProductCardImage src={displayImage} alt={product.imageAlt || product.name} className="filter drop-shadow-[0_15px_30px_rgba(34,211,238,0.22)] rounded-xl group-hover:scale-105 transition-transform duration-500"/>
+                      <ProductCardImage src={displayImage} fallbackSrc={product.image && product.image !== displayImage ? product.image : undefined} alt={product.imageAlt || product.name} className="filter drop-shadow-[0_15px_30px_rgba(34,211,238,0.22)] rounded-xl group-hover:scale-105 transition-transform duration-500"/>
 
                       {/* Spec-chip overlay on hover */}
                       <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap gap-1 opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 z-10">
