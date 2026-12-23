@@ -12,9 +12,8 @@ export default function RadarPanel() {
           <div className="space-y-3 max-w-md">
             <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-300">
               <span
-                className={`h-2 w-2 rounded-full bg-cyan-400 ${
-                  shouldReduceMotion ? '' : 'animate-pulse'
-                }`}
+                className={`h-2 w-2 rounded-full bg-cyan-400 ${shouldReduceMotion ? '' : 'animate-pulse'
+                  }`}
               />
               <span>OPS DESK // ONLINE</span>
             </div>
@@ -98,68 +97,7 @@ export default function RadarPanel() {
       </div>
 
       {/* Direct Office & Operations Channels */}
-      <div
-        id="support"
-        className="scroll-mt-28 rounded-3xl border border-white/10 bg-white/[0.04] p-6 sm:p-7 backdrop-blur-xl space-y-5"
-      >
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
-          <h2 className="font-display text-lg font-bold text-slate-50">Direct Flight Headquarters</h2>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-400">
-            SECTOR OPS
-          </span>
-        </div>
 
-        <div className="space-y-4 text-sm">
-          <div className="flex items-start gap-3.5">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300">
-              <MapPin className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-[#f1f5f9]">Flight Systems Complex</h3>
-              <p className="mt-0.5 text-xs text-[#94a3b8]">
-                840 Flight Line Boulevard, San Diego, CA 92101
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300">
-              <Mail className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-100">Technical &amp; Sector Desks</h3>
-              <p className="mt-0.5 font-mono text-xs text-slate-300">
-                defence@zipi.aero &bull; agri@zipi.aero
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300">
-              <Phone className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-100">24/7 Operations Line</h3>
-              <p className="mt-0.5 font-mono text-xs text-slate-300">
-                +1 (800) 492-ZIPI &bull; Mon–Fri 08:00–18:00 PST
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          id="faq"
-          className="scroll-mt-28 rounded-2xl border border-cyan-400/20 bg-cyan-950/20 p-4 font-mono text-xs text-slate-300 space-y-1.5"
-        >
-          <p className="font-bold uppercase tracking-wider text-cyan-300">
-            Compliance &amp; Export Notes
-          </p>
-          <p>CAGE: 7Z89A &bull; SAM Registered Non-Weaponized ISR &amp; Agronomy Supplier</p>
-          <p className="text-slate-400">
-            Every enquiry receives a <span className="text-cyan-300">ZP-XXXXXX</span> tracking reference reviewed directly by a mission supervisor.
-          </p>
-        </div>
-      </div>
     </div>
   );
 }
