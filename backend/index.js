@@ -4,10 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '.env') });
-
-// ============================================================
-// REQUIRED SECRET VALIDATION (fail fast, no values printed)
-// ============================================================
 const REQUIRED_SECRETS = [
   { name: 'MONGODB_URI', minLen: 10 },
   { name: 'JWT_ACCESS_SECRET', minLen: 64 },
@@ -24,7 +20,7 @@ for (const secret of REQUIRED_SECRETS) {
   }
 }
 
-const PORT = Number(process.env.PORT || 5000);
+const PORT = Number(process.env.PORT || 5001);
 const MONGODB_URI = process.env.MONGODB_URI.trim();
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN.trim();
 

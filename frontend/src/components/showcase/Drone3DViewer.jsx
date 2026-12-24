@@ -16,6 +16,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { buildZipiNanoDrone } from './buildZipiNanoDrone';
+import { buildZipiController } from './buildZipiController';
 
 const CAMERA_PRESETS = [
   { id: 'iso', label: '3D Iso', pos: [2.6, 1.9, 3.2] },
@@ -83,8 +84,11 @@ export default function Drone3DViewer({
   product,
   className = '',
   isPhone = false,
+  initialPreset = 'iso',
+  variant = 'original',
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const isController = product?.id === 'zipi-controller';
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
@@ -93,7 +97,7 @@ export default function Drone3DViewer({
   const externalOrigMatsRef = useRef(new Map());
   const flyTargetRef = useRef(null);
 
-  const [autoRotate, setAutoRotate] = useState(!prefersReducedMotion);
+  const [autoRotate, setAutoRotate] = useState(!prefersReducedMotion && initialPreset === 'iso');
   const [spinProps, setSpinProps] = useState(!prefersReducedMotion);
   const [renderMode, setRenderMode] = useState('solid');
   const [heading, setHeading] = useState(39);
@@ -101,17 +105,19 @@ export default function Drone3DViewer({
   const [webglError, setWebglError] = useState(false);
   const [modelLoading, setModelLoading] = useState(false);
   const [modelError, setModelError] = useState('');
-  const [activePreset, setActivePreset] = useState('iso');
+  const [activePreset, setActivePreset] = useState(initialPreset || 'iso');
 
   const autoRotateRef = useRef(autoRotate);
   const spinPropsRef = useRef(spinProps);
   const reducedMotionRef = useRef(prefersReducedMotion);
   const renderModeRef = useRef(renderMode);
+  const variantRef = useRef(variant);
 
   autoRotateRef.current = autoRotate;
   spinPropsRef.current = spinProps;
   reducedMotionRef.current = prefersReducedMotion;
   renderModeRef.current = renderMode;
+  variantRef.current = variant;
 
   const model3dUrl = typeof product?.model3d === 'string' ? product.model3d.trim() : '';
 
@@ -123,6 +129,11 @@ export default function Drone3DViewer({
       droneApiRef.current?.setRenderMode(renderMode);
     }
   }, [renderMode]);
+
+  // Sync controller type variant (Original / Surveillance / Agriculture / Military)
+  useEffect(() => {
+    droneApiRef.current?.setVariant?.(variant);
+  }, [variant]);
 
   // Keep OrbitControls autoRotate synced with toggle
   useEffect(() => {
@@ -168,7 +179,8 @@ export default function Drone3DViewer({
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.copy(DEFAULT_CAM);
+    const startPreset = CAMERA_PRESETS.find((p) => p.id === initialPreset);
+    camera.position.set(...(startPreset ? startPreset.pos : [DEFAULT_CAM.x, DEFAULT_CAM.y, DEFAULT_CAM.z]));
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -204,8 +216,8 @@ export default function Drone3DViewer({
     bottomFill.position.set(0, -5.0, 0);
     scene.add(bottomFill);
 
-    // Build procedural 3D ZIPI Nano Drone model (also provides the compass pad)
-    const droneApi = buildZipiNanoDrone();
+    // Build procedural 3D model (also provides the compass pad)
+    const droneApi = isController ? buildZipiController(variantRef.current) : buildZipiNanoDrone();
     scene.add(droneApi.group);
     droneApiRef.current = droneApi;
     droneApi.setRenderMode(renderModeRef.current);
@@ -316,7 +328,7 @@ export default function Drone3DViewer({
       }
 
       // Spin propellers on the procedural 3D model
-      if (!loadedExternal && spinPropsRef.current && !reducedMotionRef.current) {
+      if (!loadedExternal && droneApi.propellers?.length && spinPropsRef.current && !reducedMotionRef.current) {
         for (const prop of droneApi.propellers) {
           prop.rotation.y += prop.userData.spin * dt * 22;
         }
@@ -324,7 +336,9 @@ export default function Drone3DViewer({
 
       // Subtle hover float
       if (!reducedMotionRef.current) {
-        const hoverY = 0.12 + Math.sin(now * 0.002) * 0.025;
+        const baseY = isController ? 0.06 : 0.12;
+        const amp = isController ? 0.015 : 0.025;
+        const hoverY = baseY + Math.sin(now * 0.002) * amp;
         if (loadedExternal) {
           loadedExternal.position.y = hoverY;
         } else {
@@ -377,7 +391,16 @@ export default function Drone3DViewer({
       cameraRef.current = null;
       droneApiRef.current = null;
     };
-  }, [model3dUrl]);
+  }, [model3dUrl, isController, initialPreset]);
+
+  useEffect(() => {
+    if (!initialPreset) return;
+    const preset = CAMERA_PRESETS.find((p) => p.id === initialPreset);
+    if (!preset) return;
+    setActivePreset(preset.id);
+    if (preset.id !== 'iso') setAutoRotate(false);
+    flyTargetRef.current = new THREE.Vector3(...preset.pos);
+  }, [initialPreset]);
 
   const flyToPreset = useCallback((preset) => {
     setAutoRotate(false);
@@ -537,7 +560,7 @@ export default function Drone3DViewer({
             )}
           </button>
 
-          {!model3dUrl && (
+          {!model3dUrl && !isController && (
             <button
               type="button"
               onClick={() => setSpinProps((prev) => !prev)}

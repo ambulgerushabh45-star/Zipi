@@ -36,7 +36,7 @@ const MAX_WIDTH = 1400;
 const TOLERANCE = 18;
 /** Removed area outside this window means the fill did not isolate a subject. */
 const MIN_REMOVED = 0.15;
-const MAX_REMOVED = 0.9;
+const MAX_REMOVED = 0.97;
 /** The kept subject may bleed off at most this many canvas edges. */
 const MAX_SUBJECT_EDGES = 2;
 /** Separable [1 4 6 4 1]/16 kernel ≈ 1.5 px feather. */
@@ -240,7 +240,7 @@ async function buildCutout(src) {
     throw new Error(`removed only ${percent} of the frame (< 15%)`);
   }
   if (ratio > MAX_REMOVED) {
-    throw new Error(`removed ${percent} of the frame (> 90%)`);
+    throw new Error(`removed ${percent} of the frame (> 97%)`);
   }
   const subjectEdges = countSubjectEdges(data, removed, width, height);
   if (subjectEdges > MAX_SUBJECT_EDGES) {

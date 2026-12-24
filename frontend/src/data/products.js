@@ -1643,6 +1643,25 @@ const PRODUCT_DATA = [
         views: controllerColourways[0]?.views || [],
         colourways: controllerColourways,
         prototypePhotos: controllerPrototypePhotos,
+        // Photo-based hotspots matching the visible parts on the prototype photos
+        hotspots: [
+            // front (direct front view)
+            { id: 'antennas', view: 'front', x: 35, y: 24, label: 'Two antennas', detail: 'Two tall vertical black antennas mounted behind the display.' },
+            { id: 'display', view: 'front', x: 50, y: 50, label: 'Display', detail: 'Central built-in black display framed by side corner clamps.' },
+            { id: 'stick-left', view: 'front', x: 24, y: 59, label: 'Left thumbstick', detail: 'Thumbstick mounted in the left control module.' },
+            { id: 'stick-right', view: 'front', x: 76, y: 59, label: 'Right thumbstick', detail: 'Thumbstick mounted in the right control module.' },
+            { id: 'left-buttons', view: 'front', x: 24, y: 74, label: 'Four buttons on the left module', detail: '2x2 cluster of four buttons on the lower left module.' },
+            { id: 'right-button', view: 'front', x: 76, y: 73, label: 'Round button on the right module', detail: 'Single round button on the lower right module.' },
+            { id: 'bottom-strip', view: 'front', x: 50, y: 75, label: 'Blue bottom strip with port', detail: 'Blue lower bar under the display with a centered recessed port.' },
+            // angle (three-quarter view)
+            { id: 'antennas', view: 'angle', x: 48, y: 26, label: 'Two antennas', detail: 'Two tall vertical black antennas mounted behind the display.' },
+            { id: 'display', view: 'angle', x: 52, y: 54, label: 'Display', detail: 'Central built-in black display framed by side corner clamps.' },
+            { id: 'stick-left', view: 'angle', x: 33, y: 66, label: 'Left thumbstick', detail: 'Thumbstick mounted in the left control module.' },
+            { id: 'stick-right', view: 'angle', x: 75, y: 62, label: 'Right thumbstick', detail: 'Thumbstick mounted in the right control module.' },
+            { id: 'left-buttons', view: 'angle', x: 34, y: 80, label: 'Four buttons on the left module', detail: '2x2 cluster of four buttons on the lower left module.' },
+            { id: 'right-button', view: 'angle', x: 76, y: 73, label: 'Round button on the right module', detail: 'Single round button on the lower right module.' },
+            { id: 'bottom-strip', view: 'angle', x: 56, y: 76, label: 'Blue bottom strip with port', detail: 'Blue lower bar under the display with a centered recessed port.' },
+        ],
         // One preview for every card surface and the enquiry/quote thumbnail:
         // picked from the manifest prototype list (see CONTROLLER_PREVIEW).
         cardImage: CONTROLLER_PREVIEW,

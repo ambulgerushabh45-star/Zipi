@@ -175,9 +175,20 @@ export default function ProductPhotoPage() {
   const activeView =
     views[Math.min(Math.max(activeViewIndex, 0), Math.max(views.length - 1, 0))] || null;
   const activeViewId = activeView?.id || '';
+  const isController = product?.id === 'zipi-controller';
   const isHologramDirect = searchParams.get('mode') === 'hologram';
-  const isReveal = searchParams.get('reveal') === '1' || isHologramDirect;
-  const revealDefaultMode = isHologramDirect ? 'hologram' : 'photo';
+  const is3DDirect = searchParams.get('mode') === '3d' || searchParams.get('view') === '360';
+  const isPhotoViewDirect = ['front', 'angle', 'left', 'right', 'rear'].includes(
+    searchParams.get('view') || ''
+  );
+  const isReveal = isController || searchParams.get('reveal') === '1' || isHologramDirect;
+  const revealDefaultMode = isHologramDirect
+    ? 'hologram'
+    : is3DDirect
+      ? '3d'
+      : isController && !isPhotoViewDirect && searchParams.get('mode') !== 'photo'
+        ? '3d'
+        : 'photo';
 
   // What the stage currently displays. It lags `activeView` only during a
   // colourway cross-fade so the outgoing photo stays visible until the
@@ -480,6 +491,10 @@ export default function ProductPhotoPage() {
 
   const handleExitReveal = useCallback(() => {
     setRevealOrigin(null);
+    if (isController) {
+      navigate('/controllers');
+      return;
+    }
     if (fromCatalogRef.current) {
       // The catalog card pushed this reveal entry; one step back is the listing.
       navigate(-1);
@@ -628,6 +643,32 @@ export default function ProductPhotoPage() {
   };
 
   if (!product || !activeView) return null;
+
+  if (isController) {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[200] flex h-[100dvh] w-full items-center justify-center bg-[#050b14] px-5 font-mono text-xs uppercase tracking-widest text-cyan-300">
+              Loading reveal…
+            </div>
+          }
+        >
+          <RevealCinematic
+            key={`${product.id}:stage2`}
+            productId={product.id}
+            views={views}
+            mode="stage2"
+            defaultMode={revealDefaultMode}
+            origin={revealOrigin}
+            initialView={activeViewId}
+            onExit={handleExitReveal}
+          />
+        </Suspense>
+        <QuoteModal product={product} open={enquiryOpen} onClose={() => setEnquiryOpen(false)} />
+      </>
+    );
+  }
 
   const headerOffset = 'calc(var(--site-header-h) + 24px)';
   // The inspect hint names the hardware instead of calling every product a drone.

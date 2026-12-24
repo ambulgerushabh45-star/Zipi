@@ -14,11 +14,13 @@ import { getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
 import { shouldRequestSpecSheet } from '@/lib/productMeta';
 import useDeviceProfile from '@/hooks/useDeviceProfile';
+import useCutout from '@/hooks/useCutout';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import useIdlePreload from '@/hooks/useIdlePreload';
 import SpecsCounter from '@/components/showcase/effects/SpecsCounter';
 import Drone3DViewer from '@/components/showcase/Drone3DViewer';
 import Drone360Viewer from '@/components/showcase/Drone360Viewer';
+import { CONTROLLER_TYPES, getControllerType } from '@/components/showcase/controllerTypes';
 import AngleDetailsSection from '@/components/product/AngleDetailsSection';
 import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 
@@ -136,9 +138,37 @@ function RevealExperience({
   const pointerTiltEnabled = !staticMode && !isTouch && !calibrateEnabled;
   const deviceTiltCapable = !staticMode && isTouch && !calibrateEnabled;
 
+  const isController = product.id === 'zipi-controller';
+  const uses3DViewer = product.id === 'compact-fpv' || isController || Boolean(product.model3d);
+  const prototypePhotos = useMemo(
+    () =>
+      Array.isArray(product.prototypePhotos)
+        ? product.prototypePhotos.filter((photo) => photo && photo.src)
+        : [],
+    [product.prototypePhotos]
+  );
+
   const views = useMemo(() => {
-    // An explicit views list (e.g. the selected colourway's views on the
-    // ZIPI Controller) wins over the product's own views.
+    // For Zipi Controller, map each view button to a single clean controller
+    // image (no Design Prototype label, no multi-image gallery strip).
+    if (isController && prototypePhotos.length > 0) {
+      const frontPhoto = prototypePhotos.find((p) => p.id === 'proto-11') || prototypePhotos[0];
+      const anglePhoto = prototypePhotos.find((p) => p.id === 'proto-07') || prototypePhotos[1] || frontPhoto;
+      const rearPhoto = prototypePhotos.find((p) => p.id === 'proto-08') || null;
+      const overrideViews = Array.isArray(viewsOverride) ? viewsOverride : [];
+      const leftView = overrideViews.find((v) => v?.id === 'left');
+      const rightView = overrideViews.find((v) => v?.id === 'right');
+
+      const list = [
+        { id: 'front', label: 'Front', src: frontPhoto.src },
+        { id: 'angle', label: 'Angle', src: anglePhoto.src },
+      ];
+      if (leftView?.src) list.push({ id: 'left', label: 'Left', src: leftView.src });
+      if (rightView?.src) list.push({ id: 'right', label: 'Right', src: rightView.src });
+      if (rearPhoto?.src) list.push({ id: 'rear', label: 'Rear', src: rearPhoto.src });
+      return list;
+    }
+    // An explicit views list (e.g. the selected colourway's views) wins over the product's own views.
     const source = Array.isArray(viewsOverride)
       ? viewsOverride
       : Array.isArray(product.views)
@@ -147,7 +177,7 @@ function RevealExperience({
     return source.filter(
       (view) => view && view.id && typeof view.src === 'string' && view.src.trim()
     );
-  }, [viewsOverride, product]);
+  }, [isController, prototypePhotos, viewsOverride, product]);
 
   const displayViews = useMemo(() => {
     if (views.length > 0) return views;
@@ -174,14 +204,47 @@ function RevealExperience({
   const activeView = displayViews[safeIndex] || displayViews[0];
   const activeViewId = activeView?.id;
 
+  // Strip white studio backdrop from controller prototype PNGs so they float
+  // cleanly on the dark cyan stage just like the drone.
+  const controllerCutout = useCutout(isController ? activeView?.src : null, isController);
+  const activeViewShownSrc =
+    isController && controllerCutout.url ? controllerCutout.url : activeView?.src;
+
   const [displayMode, setDisplayMode] = useState(() =>
     defaultMode === 'hologram' ? 'hologram' : 'photo'
   );
   const [view360Active, setView360Active] = useState(() => {
     const modeParam = searchParams.get('mode');
     const viewParam = searchParams.get('view');
-    return modeParam === '360' || viewParam === '360';
+    return defaultMode === '3d' || modeParam === '360' || modeParam === '3d' || viewParam === '360';
   });
+  const [preset3D, setPreset3D] = useState('iso');
+  const [controllerTypeId, setControllerTypeId] = useState(() => {
+    const requestedType = searchParams.get('type');
+    return CONTROLLER_TYPES.some((t) => t.id === requestedType) ? requestedType : 'original';
+  });
+  const activeControllerType = useMemo(
+    () => getControllerType(controllerTypeId),
+    [controllerTypeId]
+  );
+  const selectControllerType = useCallback(
+    (typeId) => {
+      if (!CONTROLLER_TYPES.some((t) => t.id === typeId)) return;
+      setControllerTypeId(typeId);
+      if (!isModal) {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            if (typeId === 'original') next.delete('type');
+            else next.set('type', typeId);
+            return next;
+          },
+          { replace: true }
+        );
+      }
+    },
+    [isModal, setSearchParams]
+  );
   const [selectedHotspotId, setSelectedHotspotId] = useState(null);
   const [hotspotCardOpen, setHotspotCardOpen] = useState(false);
   const [stage, setStage] = useState('dive');
@@ -1178,7 +1241,7 @@ function RevealExperience({
   const activeSpotDetail =
     activeSpot?.text ||
     activeSpot?.detail ||
-    'Visible in this view of the drone.';
+    `Visible in this view of the ${product.hardwareType || 'drone'}.`;
 
   const rootClassName = isLayer
     ? 'fixed inset-0 z-[200] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[#050b14] text-[#F5F8FC] outline-none'
@@ -1385,7 +1448,10 @@ function RevealExperience({
             <button
               type="button"
               aria-pressed={view360Active}
-              onClick={() => setView360Active(true)}
+              onClick={() => {
+                setPreset3D('iso');
+                setView360Active(true);
+              }}
               className={`zipi-press inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 min-[641px]:min-h-9 min-[641px]:px-3 ${
                 view360Active
                   ? 'bg-cyan-300 text-[#031018]'
@@ -1450,10 +1516,12 @@ function RevealExperience({
                 className="relative w-full min-w-0"
               >
                 {view360Active ? (
-                  product.id === 'compact-fpv' || product.model3d ? (
+                  uses3DViewer ? (
                     <Drone3DViewer
                       product={product}
                       isPhone={isPhone}
+                      initialPreset={preset3D}
+                      variant={isController ? controllerTypeId : 'original'}
                     />
                   ) : (
                     <Drone360Viewer
@@ -1489,6 +1557,14 @@ function RevealExperience({
                         'radial-gradient(circle at 50% 38%, rgba(0,200,232,0.16) 0%, transparent 58%), linear-gradient(180deg, #07111f 0%, #040910 100%)',
                     }}
                   />
+                  {isController && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-3 z-[35] rounded-full border border-amber-300/40 bg-[#040910]/85 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-amber-200 backdrop-blur"
+                    >
+                      Prototype unit
+                    </span>
+                  )}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 opacity-30"
@@ -1537,7 +1613,7 @@ function RevealExperience({
                             }}
                           >
                             <img
-                              src={activeView?.src}
+                              src={activeViewShownSrc}
                               alt=""
                               aria-hidden="true"
                               draggable="false"
@@ -1619,7 +1695,7 @@ function RevealExperience({
                             {/* Blurred scaled copy behind the product as bloom */}
                             {!staticMode && (
                               <img
-                                src={activeView?.src}
+                                src={activeViewShownSrc}
                                 alt=""
                                 aria-hidden="true"
                                 draggable="false"
@@ -1629,9 +1705,14 @@ function RevealExperience({
 
                             {/* Base photo */}
                             <motion.img
-                              src={activeView?.src}
+                              src={activeViewShownSrc}
                               alt={`${product.name} — ${activeView?.label || ''} view`}
                               className="pointer-events-none absolute left-0 top-0 block aspect-square h-auto w-full select-none"
+                              style={
+                                isController && displayMode === 'photo' && activeControllerType.photoTint
+                                  ? { filter: activeControllerType.photoTint }
+                                  : undefined
+                              }
                               draggable="false"
                               initial={false}
                               onLoad={(event) => {
@@ -1674,7 +1755,7 @@ function RevealExperience({
                             {!staticMode && (
                               <>
                                 <motion.img
-                                  src={activeView?.src}
+                                  src={activeViewShownSrc}
                                   alt=""
                                   aria-hidden="true"
                                   className="pointer-events-none absolute inset-0 block h-full w-full select-none"
@@ -1709,8 +1790,8 @@ function RevealExperience({
                             <motion.div
                               className="absolute inset-0"
                               style={{
-                                WebkitMaskImage: `url(${activeView?.src})`,
-                                maskImage: `url(${activeView?.src})`,
+                                WebkitMaskImage: `url(${activeViewShownSrc})`,
+                                maskImage: `url(${activeViewShownSrc})`,
                                 WebkitMaskSize: '100% 100%',
                                 maskSize: '100% 100%',
                                 WebkitMaskRepeat: 'no-repeat',
@@ -2208,6 +2289,53 @@ function RevealExperience({
                 </div>
               )}
 
+              {/* Controller Type selector (Original / Surveillance / Agriculture / Military) */}
+              {isController && (
+                <div className="zipi-card-glow mt-3 w-full min-w-0 rounded-2xl border border-cyan-400/30 bg-[#08121f]/95 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                      Controller Type
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-slate-300">
+                      {activeControllerType.label}
+                    </span>
+                  </div>
+                  <div
+                    role="tablist"
+                    aria-label="Controller type"
+                    className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
+                  >
+                    {CONTROLLER_TYPES.map((type) => {
+                      const isActive = type.id === controllerTypeId;
+                      return (
+                        <button
+                          key={type.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => selectControllerType(type.id)}
+                          className={`zipi-press flex min-h-11 items-center justify-center gap-2 rounded-xl border px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                            isActive
+                              ? 'border-cyan-300 bg-cyan-300/15 text-white shadow-[0_0_18px_rgba(0,200,232,0.28)]'
+                              : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/50 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/30"
+                            style={{ backgroundColor: type.swatch }}
+                          />
+                          <span className="truncate">{type.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 px-1 font-mono text-[10px] tracking-wide text-slate-400">
+                    {activeControllerType.description}
+                  </p>
+                </div>
+              )}
+
               {/* Clearly visible, data-driven view selector bar under the stage */}
               <div className="zipi-card-glow mt-3 w-full min-w-0 rounded-2xl border border-cyan-400/30 bg-[#08121f]/95 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -2221,7 +2349,7 @@ function RevealExperience({
                     {view360Active ? (
                       <>
                         <RotateCw className="h-3 w-3" aria-hidden="true" />
-                        <span>{product.id === 'compact-fpv' || product.model3d ? '3D Model' : '360° Orbit'}</span>
+                        <span>{uses3DViewer ? '3D Model' : '360° Orbit'}</span>
                       </>
                     ) : (
                       <>
@@ -2259,20 +2387,41 @@ function RevealExperience({
                       </button>
                     );
                   })}
+                  {isController && !displayViews.some((v) => v.id === 'top') && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={view360Active && preset3D === 'top'}
+                      onClick={() => {
+                        setPreset3D('top');
+                        setView360Active(true);
+                      }}
+                      className={`zipi-press min-h-11 min-w-[5.5rem] flex-1 basis-[calc(25%-0.5rem)] rounded-xl border px-3 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        view360Active && preset3D === 'top'
+                          ? 'border-cyan-300 bg-cyan-300 text-[#031018] shadow-[0_0_20px_rgba(0,200,232,0.35)]'
+                          : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/50 hover:text-white'
+                      }`}
+                    >
+                      <span className="block break-words leading-tight">Top</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={view360Active}
-                    onClick={() => setView360Active(true)}
+                    aria-selected={view360Active && (!isController || preset3D !== 'top')}
+                    onClick={() => {
+                      setPreset3D('iso');
+                      setView360Active(true);
+                    }}
                     className={`zipi-press inline-flex min-h-11 min-w-[6rem] flex-1 basis-[calc(25%-0.5rem)] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
-                      view360Active
+                      view360Active && (!isController || preset3D !== 'top')
                         ? 'border-cyan-300 bg-cyan-300 text-[#031018] shadow-[0_0_20px_rgba(0,200,232,0.35)]'
                         : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-200 hover:border-cyan-300 hover:text-white'
                     }`}
                   >
                     <RotateCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="block break-words leading-tight">
-                      {product.id === 'compact-fpv' || product.model3d ? '3D / 360°' : '360° View'}
+                      {uses3DViewer ? '3D / 360°' : '360° View'}
                     </span>
                   </button>
                 </div>
@@ -2458,6 +2607,37 @@ function RevealExperience({
                 <span>Send Enquiry</span>
               </Link>
             </motion.div>
+
+            {Array.isArray(product.applications) && product.applications.length > 0 && (
+              <motion.div
+                initial={staticMode ? false : { opacity: 0, x: 24, y: 12 }}
+                animate={
+                  showHud
+                    ? { opacity: 1, x: 0, y: 0 }
+                    : { opacity: 0, x: staticMode ? 0 : 24, y: staticMode ? 0 : 12 }
+                }
+                transition={
+                  staticMode
+                    ? { duration: 0.12, ease: 'easeOut' }
+                    : { duration: 0.45, delay: 0.36, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="zipi-card-glow w-full min-w-0 rounded-2xl border border-white/10 bg-[#08121f]/85 p-4 sm:p-5"
+              >
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                  Used across
+                </span>
+                <ul className="mt-3 flex flex-wrap gap-1.5">
+                  {product.applications.map((application, index) => (
+                    <li
+                      key={`${application}-${index}`}
+                      className="max-w-full break-words rounded-full border border-cyan-400/35 bg-[#050b14]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-cyan-200"
+                    >
+                      {application}
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            )}
           </div>
         </div>
       </div>
