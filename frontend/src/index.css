@@ -365,6 +365,34 @@
     animation: zipi-stage-float 6s ease-in-out infinite;
     will-change: transform;
   }
+  /* Framed studio card: a white-background photo presented as a print on the
+     dark stage — rounded corners, thin cyan/white border, soft inner shadow
+     and a subtle glow underneath. Applied to the <img> itself; the 6px
+     padding is what lets the inset shadow show around the photo edge. */
+  .zipi-studio-card {
+    border: 1px solid rgba(186, 230, 253, 0.55);
+    border-radius: 1rem;
+    padding: 6px;
+    box-shadow:
+      0 16px 34px rgba(0, 200, 232, 0.2),
+      0 2px 10px rgba(2, 8, 18, 0.45),
+      inset 0 2px 12px rgba(14, 32, 54, 0.38);
+  }
+  /* Same treatment scaled down for the enquiry-modal thumbnail. */
+  .zipi-studio-card--sm {
+    border-radius: 0.75rem;
+    padding: 3px;
+    box-shadow:
+      0 6px 16px rgba(0, 200, 232, 0.18),
+      0 1px 4px rgba(2, 8, 18, 0.45),
+      inset 0 1px 6px rgba(14, 32, 54, 0.35);
+  }
+  /* A white-backdrop photo's cutout fading in as the original is swapped
+     out, so "photo in a card" becomes "photo on the dark stage" without a
+     pop. Only ever applied to elements currently showing a cutout. */
+  .zipi-cutout-in {
+    animation: zipi-cutout-in 200ms ease-out both;
+  }
   .zipi-stage-shadow {
     animation: zipi-stage-shadow 6s ease-in-out infinite;
     will-change: transform, opacity;
@@ -496,6 +524,15 @@
   }
 }
 
+@keyframes zipi-cutout-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 639px) {
   input,
   textarea,
@@ -520,7 +557,8 @@
   .zipi-stage-float,
   .zipi-stage-shadow,
   .zipi-shimmer,
-  .zipi-dot-ping {
+  .zipi-dot-ping,
+  .zipi-cutout-in {
     animation: none !important;
   }
   .zipi-card-glow,

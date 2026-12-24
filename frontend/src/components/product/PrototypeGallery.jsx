@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw } from 'lucide-react';
+import { shouldFrameStudioPhoto } from '@/lib/productMeta';
+import useImageBackdrop from '@/hooks/useImageBackdrop';
+import useCutout from '@/hooks/useCutout';
+import CutoutThumb from '@/components/product/CutoutThumb';
 
 /**
  * Prototype-photo gallery with the same viewer behaviour as the photo stage:
- * dark stage with radial backdrop + grid, loading shimmer, zoom (buttons,
- * ctrl/pinch wheel, double-click), pan while zoomed, horizontal swipe to
- * change photo, arrow-key navigation, a thumbnail strip and the
- * "Prototype unit" tag. All touch targets are at least 44px.
+ * the Nano-style dark stage (radial cyan spotlight + grid, glow, floor
+ * shadow, rounded border), a framed studio card for white-background photos
+ * that swaps for their background-free runtime cutout once it is ready (so
+ * the photo sits straight on the stage, no white box), loading shimmer, zoom
+ * (buttons, ctrl/pinch wheel, double-click), pan while zoomed, horizontal
+ * drag to turn to the next photo with a cross-fade, arrow-key navigation, a
+ * thumbnail strip, the "Drag to see other angles" hint (fades after the first
+ * drag) and the "Prototype unit" tag. All touch targets are at least 44px.
  */
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 3;
@@ -21,13 +29,42 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
   const [loaded, setLoaded] = useState(() => new Set());
   const [failed, setFailed] = useState(() => new Set());
   const [dragging, setDragging] = useState(false);
+  // "Drag to see other angles" hint: fades out after the first horizontal drag.
+  const [hintHidden, setHintHidden] = useState(false);
+  // Outgoing photo of the last switch, dissolved over ~300ms.
+  const [crossfadeFrom, setCrossfadeFrom] = useState(null);
   const stageRef = useRef(null);
   const dragRef = useRef(null);
+  const prevIndexRef = useRef(0);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
   const safeIndex = total > 0 ? ((index % total) + total) % total : 0;
   const active = total > 0 ? photos[safeIndex] : null;
+
+  // One-time per-photo backdrop analysis → framed studio card only for
+  // white-background photos; transparent files sit straight on the spotlight.
+  const backdrop = useImageBackdrop(active?.src);
+  const framed = shouldFrameStudioPhoto(active?.src, active?.background, backdrop);
+  // Runtime cutout of that white backdrop: the original shows at once in the
+  // studio card, then swaps for the background-free cutout (same cached
+  // cutout as every other surface) so the photo sits directly on the stage;
+  // a failed quality check keeps the card.
+  const cutout = useCutout(active?.src, framed);
+
+  // Smooth cross-fade between photos (instant for reduced motion).
+  useEffect(() => {
+    const previous = prevIndexRef.current;
+    if (previous === safeIndex) return undefined;
+    prevIndexRef.current = safeIndex;
+    if (staticMode || !photos[previous]) {
+      setCrossfadeFrom(null);
+      return undefined;
+    }
+    setCrossfadeFrom(photos[previous]);
+    const timer = window.setTimeout(() => setCrossfadeFrom(null), 320);
+    return () => window.clearTimeout(timer);
+  }, [safeIndex, photos, staticMode]);
 
   const markLoaded = useCallback((src) => {
     setLoaded((prev) => (prev.has(src) ? prev : new Set(prev).add(src)));
@@ -128,6 +165,8 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
     setDragging(false);
+    const horizontal = Math.abs(drag.dx) >= 8 && Math.abs(drag.dx) > Math.abs(drag.dy || 0);
+    if (horizontal) setHintHidden(true);
     if (zoom === 1 && Math.abs(drag.dx) > SWIPE_THRESHOLD_PX) {
       select(safeIndex + (drag.dx < 0 ? 1 : -1));
     }
@@ -174,6 +213,11 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
 
   const activeLoaded = loaded.has(active.src);
   const activeFailed = failed.has(active.src);
+  // Swap in the cutout only once the original has decoded, so the fade never
+  // reveals an empty frame; sizing is keyed on `framed`, which does not change
+  // when the cutout arrives, so nothing on the stage moves.
+  const showingCutout = framed && activeLoaded && Boolean(cutout.url);
+  const shownSrc = showingCutout ? cutout.url : active.src;
 
   return (
     <div className="zipi-card-glow w-full min-w-0 rounded-2xl border border-cyan-400/25 bg-[#08121f]/95 p-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:p-3">
@@ -227,6 +271,24 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
           Prototype unit
         </span>
 
+        {/* Drag hint: fades out after the first horizontal drag */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-3 left-1/2 z-[14] -translate-x-1/2 whitespace-nowrap rounded-full border border-cyan-400/40 bg-[#040910]/85 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-cyan-100 backdrop-blur transition-opacity duration-300 motion-reduce:transition-none ${
+            hintHidden ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          Drag to see other angles
+        </span>
+
+        {/* Floor shadow the photo (or its studio card) sits on */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-[9%] left-1/2 z-[3] block h-[6.5%] w-[58%] -translate-x-1/2 rounded-[50%] bg-black/75 blur-xl ${
+            staticMode ? 'opacity-50' : 'zipi-stage-shadow'
+          }`}
+        />
+
         {/* Zoomable / pannable image layer */}
         <span className="absolute inset-0 z-[10] flex items-center justify-center overflow-hidden">
           <span
@@ -244,7 +306,7 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
             )}
             <img
               key={active.src}
-              src={active.src}
+              src={shownSrc}
               alt={`${productName} prototype photo ${safeIndex + 1} of ${total}`}
               draggable="false"
               decoding="async"
@@ -258,10 +320,33 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
                 }
               }}
               onError={() => markFailed(active.src)}
-              className={`pointer-events-none absolute inset-0 z-[3] block h-full w-full select-none object-contain transition-opacity duration-300 ${
-                activeLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={`pointer-events-none absolute z-[3] block select-none transition-opacity duration-300 motion-reduce:transition-none ${
+                framed
+                  /* White backdrop: framed studio card while the cutout is
+                     prepared, the background-free cutout once it is ready —
+                     both hug the photo, so nothing on the stage moves. */
+                  ? 'inset-0 m-auto h-auto max-h-full max-w-full w-auto'
+                  : 'inset-0 h-full w-full object-contain'
+              } ${framed && !showingCutout ? 'zipi-studio-card' : ''} ${
+                showingCutout ? 'zipi-cutout-in' : ''
+              } ${activeLoaded ? 'opacity-100' : 'opacity-0'}`}
             />
+            {/* Outgoing photo of a cross-fade (320ms dissolve) */}
+            {crossfadeFrom && (
+              <img
+                key={`xfade-${crossfadeFrom.src}`}
+                src={crossfadeFrom.src}
+                alt=""
+                aria-hidden="true"
+                draggable="false"
+                decoding="async"
+                className={`zipi-xfade-out pointer-events-none absolute z-[3] block ${
+                  framed
+                    ? 'inset-0 m-auto h-auto max-h-full max-w-full w-auto zipi-studio-card'
+                    : 'inset-0 h-full w-full object-contain'
+                }`}
+              />
+            )}
             {activeFailed && (
               <span className="absolute inset-0 z-[4] flex items-center justify-center px-6 text-center font-mono text-[10px] uppercase tracking-wider text-slate-500">
                 Photo unavailable
@@ -352,8 +437,9 @@ export default function PrototypeGallery({ photos, productName = 'product', stat
                   : 'border-white/10 hover:border-cyan-400/50'
               }`}
             >
-              <img
+              <CutoutThumb
                 src={photo.src}
+                background={photo.background}
                 alt=""
                 aria-hidden="true"
                 loading="lazy"

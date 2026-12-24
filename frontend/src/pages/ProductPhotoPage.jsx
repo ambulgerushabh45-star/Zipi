@@ -4,12 +4,15 @@ import { useReducedMotion } from 'framer-motion';
 import { ChevronLeft, Eye, FileText, Share2 } from 'lucide-react';
 import { getProduct } from '@/data/products';
 import { formatPrice } from '@/lib/format';
-import { shouldRequestSpecSheet } from '@/lib/productMeta';
+import { shouldFrameStudioPhoto, shouldRequestSpecSheet } from '@/lib/productMeta';
 import { ENABLE_PRIMITIVE_3D } from '@/lib/viewerFlags';
 import useDeviceProfile from '@/hooks/useDeviceProfile';
 import useIdlePreload from '@/hooks/useIdlePreload';
+import useImageBackdrop from '@/hooks/useImageBackdrop';
+import useCutout from '@/hooks/useCutout';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import AngleDetailsSection from '@/components/product/AngleDetailsSection';
+import CutoutThumb from '@/components/product/CutoutThumb';
 import RequestSpecSheetCard from '@/components/product/RequestSpecSheetCard';
 import QuoteModal from '@/components/common/QuoteModal';
 import ColourOptions from '@/components/product/ColourOptions';
@@ -52,6 +55,12 @@ const INSPECT_NOUNS = {
   avionics: 'system',
   accessory: 'product',
 };
+
+// Horizontal drag on the stage steps one view when it travels at least this
+// far (and further horizontally than vertically, so a vertical page scroll
+// on touch is never mistaken for a turn).
+const DRAG_STEP_PX = 48;
+const DRAG_COMMIT_PX = 8;
 
 export default function ProductPhotoPage() {
   const { id } = useParams();
@@ -129,7 +138,7 @@ export default function ProductPhotoPage() {
     const tabs = [];
     if (prototypePhotos.length > 0) tabs.push({ id: 'actual', label: 'Actual photos' });
     if (views.length > 0) tabs.push({ id: 'design', label: 'Design prototype' });
-    if (supports3DTab) tabs.push({ id: '3d', label: '3D view' });
+    if (supports3DTab) tabs.push({ id: '3d', label: '3D · Drag to rotate' });
     if (spinAvailable) tabs.push({ id: 'spin', label: 'Spin' });
     return tabs;
   }, [prototypePhotos.length, views, supports3DTab, spinAvailable]);
@@ -182,10 +191,17 @@ export default function ProductPhotoPage() {
   const [revealOrigin, setRevealOrigin] = useState(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
+  // The "Drag to see other angles" hint on the Design prototype stage fades
+  // out after the first horizontal drag (never returns for this visit).
+  const [designHintHidden, setDesignHintHidden] = useState(false);
   // Decoded sources (keyed by src, so the same view id in two colourways
   // never collides).
   const [loadedSrcs, setLoadedSrcs] = useState(() => new Set());
   const stagePhotoRef = useRef(null);
+  // Drag-to-turn state on the Design prototype stage: a horizontal drag steps
+  // between views; a plain click still opens the reveal.
+  const stageDragRef = useRef(null);
+  const suppressClickRef = useRef(false);
   const openedFromStage1Ref = useRef(false);
   const normalizedHistoryRef = useRef(false);
   const normalizingHistoryRef = useRef(false);
@@ -218,6 +234,22 @@ export default function ProductPhotoPage() {
   const stageViewLoaded = Boolean(stageView && loadedSrcs.has(stageView.src));
   const activeViewLoaded = Boolean(activeView && loadedSrcs.has(activeView.src));
   useIdlePreload(views, loadedSrcs.size > 0, markViewLoaded);
+
+  // One-time per-photo backdrop analysis (white studio pack vs transparent
+  // file) that decides whether the stage photo gets the framed studio card.
+  const stageBackdrop = useImageBackdrop(stageView?.src);
+
+  // The stage always wears the Nano Drone look — dark cyan spotlight, glow,
+  // floor shadow and rounded border. White-background photos show at once in
+  // the framed studio card, then swap for their runtime cutout (same cached
+  // cutout as every other surface) so they sit directly on the spotlight with
+  // the floor shadow and glow the drone photos get; a cutout that fails its
+  // quality check keeps the card. Transparent files — and every other
+  // product, the ZIPI Nano Drone included — are untouched by all of this.
+  const stageCard = shouldFrameStudioPhoto(stageView?.src, stageView?.background, stageBackdrop);
+  const stageCutout = useCutout(stageView?.src, stageCard);
+  const stageShowingCutout = stageCard && stageViewLoaded && Boolean(stageCutout.url);
+  const stageShownSrc = stageShowingCutout ? stageCutout.url : stageView?.src;
 
   useEffect(
     () => () => {
@@ -378,6 +410,23 @@ export default function ProductPhotoPage() {
     [location.pathname, navigate, searchParams, views]
   );
 
+  // Step one view in the canonical order (front, angle, left, right, back,
+  // top — only the views that exist) with the stage cross-fade enabled.
+  // Driven by drag-to-turn and the arrow keys; the thumbnail buttons keep
+  // calling selectView directly for an instant switch.
+  const stepView = useCallback(
+    (step) => {
+      if (views.length < 2 || !activeView) return;
+      const currentIndex = views.findIndex((view) => view.id === activeView.id);
+      if (currentIndex < 0) return;
+      const nextIndex = (((currentIndex + step) % views.length) + views.length) % views.length;
+      if (nextIndex === currentIndex) return;
+      colourSwitchRef.current = true; // stage cross-fade for this switch
+      selectView(views[nextIndex].id);
+    },
+    [views, activeView, selectView]
+  );
+
   // Pick a concept colourway: stage cross-fades to that colourway's views and
   // the choice is written to ?colour= (replace, so history stays clean).
   const selectColour = useCallback(
@@ -453,7 +502,32 @@ export default function ProductPhotoPage() {
     );
   }, [activeViewId, location.pathname, navigate, searchParams]);
 
+  const handleStagePointerDown = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    suppressClickRef.current = false;
+    stageDragRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: 0,
+      dy: 0,
+    };
+    if (typeof event.currentTarget.setPointerCapture === 'function') {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer capture is best-effort */
+      }
+    }
+  };
+
   const handleStagePointerMove = (event) => {
+    const drag = stageDragRef.current;
+    if (drag && drag.id === event.pointerId) {
+      drag.dx = event.clientX - drag.startX;
+      drag.dy = event.clientY - drag.startY;
+      return;
+    }
     if (!pointerTiltEnabled || event.pointerType === 'touch') return;
     if (!activeViewLoaded) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -461,6 +535,40 @@ export default function ProductPhotoPage() {
     const nx = Math.min(0.5, Math.max(-0.5, (event.clientX - rect.left) / rect.width - 0.5));
     const ny = Math.min(0.5, Math.max(-0.5, (event.clientY - rect.top) / rect.height - 0.5));
     setTilt({ x: -ny * 10, y: nx * 14 });
+  };
+
+  // End of a stage drag: a horizontal swipe steps to the next/previous view
+  // with a cross-fade; anything else is left alone so the click still opens
+  // the reveal. Vertical movement never switches views (touch scrolling).
+  const endStageDrag = (event) => {
+    const drag = stageDragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    stageDragRef.current = null;
+    if (typeof event.currentTarget.releasePointerCapture === 'function') {
+      try {
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        /* already released */
+      }
+    }
+    const horizontal =
+      Math.abs(drag.dx) >= DRAG_COMMIT_PX && Math.abs(drag.dx) > Math.abs(drag.dy);
+    if (!horizontal) return;
+    suppressClickRef.current = true;
+    setDesignHintHidden(true);
+    if (views.length > 1 && Math.abs(drag.dx) >= DRAG_STEP_PX) {
+      stepView(drag.dx < 0 ? 1 : -1);
+    }
+  };
+
+  const handleStageClick = (event) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    openReveal(event);
   };
 
   const resetTilt = () => {
@@ -522,11 +630,6 @@ export default function ProductPhotoPage() {
   if (!product || !activeView) return null;
 
   const headerOffset = 'calc(var(--site-header-h) + 24px)';
-  // Design prototype stage backdrop: a manifest "white" background (the pack
-  // default) gets the light studio plate; "transparent" renders keep the dark
-  // spotlight stage. Products with no manifest have no background at all and
-  // therefore keep the dark stage they always had.
-  const stagePlate = stageView?.background === 'white';
   // The inspect hint names the hardware instead of calling every product a drone.
   const inspectNoun = INSPECT_NOUNS[product.hardwareType] || 'product';
 
@@ -615,59 +718,54 @@ export default function ProductPhotoPage() {
                 id={`media-panel-${activeMediaTab}`}
                 aria-labelledby={`media-tab-${activeMediaTab}`}
                 className="min-w-0"
+                onKeyDown={(event) => {
+                  // Arrow keys step the Design prototype views (the tablist
+                  // and the 3D viewer sit outside this panel).
+                  if (activeMediaTab !== 'design' || views.length < 2) return;
+                  if (event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    setDesignHintHidden(true);
+                    stepView(1);
+                  } else if (event.key === 'ArrowLeft') {
+                    event.preventDefault();
+                    setDesignHintHidden(true);
+                    stepView(-1);
+                  }
+                }}
               >
               {activeMediaTab === 'design' && (
               <>
               <button
                 ref={stagePhotoRef}
                 type="button"
-                onClick={openReveal}
+                onClick={handleStageClick}
+                onPointerDown={handleStagePointerDown}
                 onPointerMove={handleStagePointerMove}
+                onPointerUp={endStageDrag}
                 onPointerLeave={resetTilt}
-                onPointerCancel={resetTilt}
+                onPointerCancel={endStageDrag}
                 aria-label={`Click the ${inspectNoun} to inspect — open interactive reveal for ${product.name}`}
                 style={{ scrollMarginTop: headerOffset }}
-                className={`zipi-photo-stage group relative block aspect-square w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-3xl text-left outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${
-                  stagePlate
-                    ? 'border border-black/10 shadow-[0_18px_44px_rgba(10,25,45,0.20)]'
-                    : 'zipi-card-glow border border-cyan-400/25 bg-[#040910] shadow-[0_0_60px_rgba(0,200,232,0.12)]'
-                }`}
+                className="zipi-photo-stage zipi-card-glow group relative block aspect-square w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-3xl border border-cyan-400/25 bg-[#040910] text-left shadow-[0_0_60px_rgba(0,200,232,0.12)] outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300"
               >
-                {stagePlate ? (
-                  /* Light studio plate for white-background renders: rounded,
-                     #F4F7FA → #E6ECF2 gradient, soft inner shadow and a faint
-                     floor shadow the product sits on. */
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 block"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 58% 22% at 50% 86%, rgba(14,32,54,0.20) 0%, rgba(14,32,54,0) 72%), linear-gradient(180deg, #F4F7FA 0%, #E6ECF2 100%)',
-                      boxShadow:
-                        'inset 0 3px 16px rgba(14,32,54,0.16), inset 0 0 0 1px rgba(14,32,54,0.08)',
-                    }}
-                  />
-                ) : (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 block"
-                      style={{
-                        background:
-                          'radial-gradient(circle at 50% 38%, rgba(0,200,232,0.16) 0%, transparent 58%), linear-gradient(180deg, #07111f 0%, #040910 100%)',
-                      }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 block opacity-30"
-                      style={{
-                        backgroundImage:
-                          'linear-gradient(rgba(0,200,232,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,200,232,0.08) 1px, transparent 1px)',
-                        backgroundSize: '32px 32px',
-                      }}
-                    />
-                  </>
-                )}
+                {/* Nano-style stage: dark cyan spotlight + faint grid */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 block"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 50% 38%, rgba(0,200,232,0.16) 0%, transparent 58%), linear-gradient(180deg, #07111f 0%, #040910 100%)',
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 block opacity-30"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(rgba(0,200,232,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,200,232,0.08) 1px, transparent 1px)',
+                    backgroundSize: '32px 32px',
+                  }}
+                />
 
                 {/* Provenance tag on the Design prototype stage */}
                 {colourways.length > 0 && (
@@ -679,31 +777,37 @@ export default function ProductPhotoPage() {
                   </span>
                 )}
 
+                {/* Drag-to-turn hint: fades out after the first horizontal drag */}
+                {views.length > 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-3 left-1/2 z-[14] -translate-x-1/2 whitespace-nowrap rounded-full border border-cyan-400/40 bg-[#040910]/85 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-cyan-100 backdrop-blur transition-opacity duration-300 motion-reduce:transition-none ${
+                      designHintHidden ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  >
+                    Drag to see other angles
+                  </span>
+                )}
+
                 {/* Shared image-sized wrapper: photo fills the exact square box */}
                 <span
                   className="absolute inset-0 z-[10] flex items-center justify-center"
                   style={{ perspective: '1100px' }}
                 >
                   <span className="zipi-photo-frame block">
-                    {/* Contact shadow reacting to the idle float. The light
-                        studio plate carries its own floor shadow, so it is
-                        only drawn on the dark stage. */}
-                    {!stagePlate && (
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute bottom-[9%] left-1/2 z-[3] block h-[6.5%] w-[58%] -translate-x-1/2 rounded-[50%] bg-black/75 blur-xl ${
-                          staticMode ? 'opacity-50' : 'zipi-stage-shadow'
-                        }`}
-                      />
-                    )}
+                    {/* Contact shadow reacting to the idle float */}
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute bottom-[9%] left-1/2 z-[3] block h-[6.5%] w-[58%] -translate-x-1/2 rounded-[50%] bg-black/75 blur-xl ${
+                        staticMode ? 'opacity-50' : 'zipi-stage-shadow'
+                      }`}
+                    />
 
                     {/* Placeholder until the stage view decodes */}
                     {!stageViewLoaded && (
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute inset-0 z-[12] block ${
-                          stagePlate ? 'animate-pulse bg-[#EDF2F7]' : 'zipi-shimmer'
-                        }`}
+                        className="zipi-shimmer pointer-events-none absolute inset-0 z-[12] block"
                       />
                     )}
 
@@ -720,13 +824,13 @@ export default function ProductPhotoPage() {
                       }
                     >
                       <span
-                        className={`relative block h-full w-full ${
-                          staticMode ? '' : 'zipi-stage-float'
-                        }`}
+                        className={`relative h-full w-full ${
+                          stageCard ? 'flex items-center justify-center' : 'block'
+                        } ${staticMode ? '' : 'zipi-stage-float'}`}
                       >
                         <img
                           key={stageView.src}
-                          src={stageView.src}
+                          src={stageShownSrc}
                           alt={`${product.name} — ${stageView.label} view`}
                           draggable="false"
                           decoding="async"
@@ -740,14 +844,22 @@ export default function ProductPhotoPage() {
                             }
                           }}
                           onError={() => markSrcLoaded(stageView.src)}
-                          className={`pointer-events-none block h-auto w-full aspect-square select-none transition-opacity duration-300 ${
-                            stageViewLoaded ? 'opacity-100' : 'opacity-0'
-                          }`}
+                          className={`pointer-events-none block select-none transition-opacity duration-300 motion-reduce:transition-none ${
+                            stageCard
+                              /* White backdrop: framed studio card while the
+                                 cutout is prepared, then the background-free
+                                 cutout on the bare stage (both hug the photo,
+                                 so the layout never moves). */
+                              ? 'h-auto max-h-full max-w-full w-auto'
+                              : 'h-full w-full object-contain'
+                          } ${stageCard && !stageShowingCutout ? 'zipi-studio-card' : ''} ${
+                            stageShowingCutout ? 'zipi-cutout-in' : ''
+                          } ${stageViewLoaded ? 'opacity-100' : 'opacity-0'}`}
                         />
                       </span>
                     </span>
 
-                    {/* Outgoing photo of a colourway cross-fade (250ms dissolve) */}
+                    {/* Outgoing photo of a stage cross-fade (250ms dissolve) */}
                     {crossfadeFrom && (
                       <img
                         key={`xfade-${crossfadeFrom.src}`}
@@ -756,7 +868,11 @@ export default function ProductPhotoPage() {
                         aria-hidden="true"
                         draggable="false"
                         decoding="async"
-                        className="zipi-xfade-out pointer-events-none absolute inset-0 z-[13] block h-full w-full object-contain"
+                        className={`zipi-xfade-out pointer-events-none absolute inset-0 z-[13] m-auto block ${
+                          stageCard
+                            ? 'zipi-studio-card max-h-full max-w-full h-auto w-auto'
+                            : 'h-full w-full object-contain'
+                        }`}
                       />
                     )}
                   </span>
@@ -790,7 +906,10 @@ export default function ProductPhotoPage() {
                       <button
                         key={view.id}
                         type="button"
-                        onClick={() => selectView(view.id)}
+                        onClick={() => {
+                          setDesignHintHidden(true);
+                          selectView(view.id);
+                        }}
                         aria-pressed={isActive}
                         className={`zipi-press flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:gap-2 ${
                           isActive
@@ -798,8 +917,9 @@ export default function ProductPhotoPage() {
                             : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-cyan-400/50 hover:text-white'
                         }`}
                       >
-                        <img
+                        <CutoutThumb
                           src={view.src}
+                          background={view.background}
                           alt=""
                           aria-hidden="true"
                           loading="lazy"

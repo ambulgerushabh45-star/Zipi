@@ -79,18 +79,105 @@ export function getProductCardImage(product) {
 /**
  * Photo packs that ship white-background studio shots (every render and
  * prototype photo in public/images/products/zipi-controller/ is a fully
- * opaque PNG on a white backdrop). Those photos get the light studio plate
- * on card surfaces; every other product keeps the dark stage untouched.
+ * opaque PNG on a white backdrop). Those photos get the framed studio-card
+ * treatment (rounded corners, thin cyan/white border, soft inner shadow, a
+ * subtle glow underneath) so they never read as a raw white rectangle on the
+ * dark page; every other product keeps the dark stage untouched.
  * The legacy `.jpeg` fallback in the same folder is deliberately excluded —
  * it is not part of the white-background pack.
  */
-const STUDIO_PLATE_PACK = '/images/products/zipi-controller/';
-export function wantsStudioPlate(src) {
+const STUDIO_CARD_PACK = '/images/products/zipi-controller/';
+export function wantsStudioCard(src) {
   return (
     typeof src === 'string' &&
     src.endsWith('.png') &&
-    src.includes(STUDIO_PLATE_PACK)
+    src.includes(STUDIO_CARD_PACK)
   );
+}
+
+/* --------------------------------------------------------------------- *
+ * Backdrop analysis: a quick8×8 downsample of the image decides whether  *
+ * its edges are a white studio backdrop, transparent, or something else. *
+ * Results are cached per src so each photo is only decoded once.         *
+ * --------------------------------------------------------------------- */
+const BACKDROP_CACHE = new Map();
+export const BACKDROP_WHITE = 'white';
+export const BACKDROP_TRANSPARENT = 'transparent';
+export const BACKDROP_OTHER = 'other';
+
+export function getCachedBackdrop(src) {
+  return typeof src === 'string' ? BACKDROP_CACHE.get(src) || null : null;
+}
+
+export function analyzeImageBackdrop(src) {
+  if (typeof src !== 'string' || !src) return Promise.resolve(BACKDROP_OTHER);
+  const cached = BACKDROP_CACHE.get(src);
+  if (cached) return Promise.resolve(cached);
+  // JPEG cannot carry alpha and this pack's only JPEG is excluded from the
+  // card treatment anyway, so there is nothing to analyse.
+  if (/\.jpe?g$/i.test(src)) {
+    BACKDROP_CACHE.set(src, BACKDROP_OTHER);
+    return Promise.resolve(BACKDROP_OTHER);
+  }
+  return new Promise((resolve) => {
+    const done = (value) => {
+      BACKDROP_CACHE.set(src, value);
+      resolve(value);
+    };
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      try {
+        const width = image.naturalWidth;
+        const height = image.naturalHeight;
+        if (!width || !height) return done(BACKDROP_OTHER);
+        const size = 8;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return done(BACKDROP_OTHER);
+        ctx.drawImage(image, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        const last = size - 1;
+        const points = [
+          [0, 0], [last, 0], [0, last], [last, last],
+          [last >> 1, 0], [last >> 1, last], [0, last >> 1], [last, last >> 1],
+        ];
+        let transparent = 0;
+        let bright = 0;
+        for (const [x, y] of points) {
+          const i = (y * size + x) * 4;
+          if (data[i + 3] < 24) transparent += 1;
+          else if (data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235) bright += 1;
+        }
+        if (transparent > 0) return done(BACKDROP_TRANSPARENT);
+        if (bright >= 6) return done(BACKDROP_WHITE);
+        return done(BACKDROP_OTHER);
+      } catch {
+        return done(BACKDROP_OTHER);
+      }
+    };
+    image.onerror = () => done(BACKDROP_OTHER);
+    image.src = src;
+  });
+}
+
+/**
+ * Should this photo be framed in the studio card on the dark stage?
+ *
+ * - manifest `background: "transparent"` never gets a card;
+ * - manifest `background: "white"` gets one unless the file itself turns out
+ *   to be transparent (analysis still pending → assume the manifest);
+ * - no manifest background: only photos from the white studio pack get a
+ *   card, and only while the analysis says they really are white-backed —
+ *   so every other product (the Nano Drone, for example) is untouched.
+ */
+export function shouldFrameStudioPhoto(src, background, backdrop) {
+  if (background === 'transparent') return false;
+  if (background === 'white') return backdrop !== BACKDROP_TRANSPARENT;
+  if (wantsStudioCard(src)) return backdrop === null || backdrop === BACKDROP_WHITE;
+  return false;
 }
 
 /**

@@ -11,6 +11,7 @@
       "views": [
         { "id": "front", "label": "Front", "src": "01_Variants_Front_View/01_ORIGINAL_Front.png", "background": "white" },
         { "id": "angle", "label": "Angle", "src": "02_Angles_ORIGINAL/02_Front_Right_45deg.png", "background": "white" },
+        { "id": "left", "label": "Left", "src": "02_Angles_ORIGINAL/03_left_Side_90 deg.png", "background": "white" },
         { "id": "right", "label": "Right", "src": "02_Angles_ORIGINAL/01_Right_Side_90deg.png", "background": "white" }
       ],
       "spin": { "count": 0, "pattern": null, "degreesPerFrame": 0 }
@@ -57,5 +58,5 @@
     { "id": "proto-11", "label": "Direct front", "src": "03_Previous_Studio_Angles/11_direct_front_view.png" },
     { "id": "proto-12", "label": "High-angle front three-quarter", "src": "03_Previous_Studio_Angles/12_high_angle_front_three_quarter.png" }
   ],
-  "notes": "Inventory manifest authored from files verified on disk (Test-Path): 4 colourways, 6 views, 12 prototype photos, 0 spin frames. Every src is relative to assetBase and exists. views arrays are rebuilt in front, angle, left, right, back, top order from files that actually exist per colourway folder: only 01_Variants_Front_View (front, x4) and 02_Angles_ORIGINAL (angle, right) ship renders, so no left/back/top view exists for any colourway and agriculture/surveillance/military ship front only. background is \"white\" for every render (all pack PNGs are fully opaque with white studio backdrops), which selects the light studio plate on the Design prototype stage; a \"transparent\" value would select the dark spotlight stage. This pack ships no spin frame sequence: spin.count = 0 with pattern null hides the Spin tab; drop frames in later and raise the count to enable it. fallback (frontpage/controller.jpeg) is the previous card photo, kept only as an onError fallback."
+  "notes": "Inventory manifest authored from files verified on disk (Test-Path): 4 colourways, 7 views, 12 prototype photos, 0 spin frames. Every src is relative to assetBase and exists. views arrays are rebuilt in front, angle, left, right, back, top order from files that actually exist per colourway folder: only 01_Variants_Front_View (front, x4) and 02_Angles_ORIGINAL (angle, left, right) ship renders, so no back/top view exists for any colourway and agriculture/surveillance/military ship front only (no left image for the variants). background is \"white\" for every render (all pack PNGs are fully opaque with white studio backdrops), which frames the photo in the studio card on the dark spotlight stage; a \"transparent\" value would place the photo straight on the spotlight without a card. This pack ships no spin frame sequence: spin.count = 0 with pattern null hides the Spin tab; drop frames in later and raise the count to enable it. fallback (frontpage/controller.jpeg) is the previous card photo, kept only as an onError fallback."
 }

@@ -41,6 +41,11 @@ const VIEW_PRESETS = [
 
 const VIEW_MS = 600; // camera view transitions ≈ 600 ms
 const ZOOM_MS = 320;
+/* Auto-rotate resumes this long after the last drag/wheel gesture ends. */
+const AUTO_ROTATE_RESUME_MS = 3000;
+/* A double-tap (touch) within this window and distance resets the camera. */
+const TAP_RESET_MS = 320;
+const TAP_RESET_PX = 24;
 const DEFAULT_DISTANCE = 2.3;
 const MIN_DISTANCE = 1.4;
 const MAX_DISTANCE = 3.8;
@@ -543,6 +548,16 @@ export default function ControllerViewer3D({ product }) {
   const [autoRotate, setAutoRotate] = useState(false);
   const [angleLabel, setAngleLabel] = useState('FRONT 0°');
   const [ready, setReady] = useState(false);
+  // First-view hint ("Drag to rotate · Pinch to zoom") — fades for good after
+  // the first interaction with the viewer.
+  const [hintHidden, setHintHidden] = useState(false);
+  // Timestamp until which auto-rotate stays paused (Infinity while dragging).
+  const rotateResumeAtRef = useRef(0);
+  // Last touch tap, for double-tap-to-reset (mice use dblclick).
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
+  // Where the current touch gesture started, so only real taps (not drags)
+  // count towards a double-tap.
+  const stageDownRef = useRef(null);
 
   // Colourway comes from the URL query (?colour=military), written by the
   // shared "Colour options (concept renders)" panel on the product page.
@@ -817,10 +832,22 @@ export default function ControllerViewer3D({ product }) {
       };
     };
 
-    // A fresh drag/wheel gesture cancels any running camera transition.
+    // A fresh drag/wheel gesture cancels any running camera transition and
+    // pauses auto-rotate; rotation resumes AUTO_ROTATE_RESUME_MS (3s) after
+    // the gesture ends, so the model settles before it starts turning again.
     controls.addEventListener('start', () => {
       cam.anim = null;
+      rotateResumeAtRef.current = Number.POSITIVE_INFINITY;
     });
+    controls.addEventListener('end', () => {
+      rotateResumeAtRef.current = performance.now() + AUTO_ROTATE_RESUME_MS;
+    });
+
+    // The first-view hint ("Drag to rotate · Pinch to zoom") fades away on
+    // the very first interaction with the canvas — drag or wheel/pinch.
+    const hideHint = () => setHintHidden(true);
+    canvas.addEventListener('pointerdown', hideHint, { once: true });
+    canvas.addEventListener('wheel', hideHint, { once: true, passive: true });
 
     apiRef.current = {
       goToView(id) {
@@ -924,7 +951,10 @@ export default function ControllerViewer3D({ product }) {
           appearanceDirty = false;
         }
 
-        controls.autoRotate = !cam.anim && autoRotateRef.current;
+        /* Auto-rotate only when it is switched on, no camera transition is
+           running, and the post-gesture idle window (3s) has elapsed. */
+        controls.autoRotate =
+          !cam.anim && autoRotateRef.current && time >= rotateResumeAtRef.current;
         controls.autoRotateSpeed = 1.1;
         controls.update();
 
@@ -1031,15 +1061,43 @@ export default function ControllerViewer3D({ product }) {
   }, []);
 
   const handleView = (id) => {
+    setHintHidden(true);
     setActiveView(id);
     apiRef.current?.goToView(id);
   };
 
-  const handleZoom = (factor) => apiRef.current?.zoomBy(factor);
+  const handleZoom = (factor) => {
+    setHintHidden(true);
+    apiRef.current?.zoomBy(factor);
+  };
 
   const handleReset = () => {
+    setHintHidden(true);
     setActiveView('iso');
     apiRef.current?.reset();
+  };
+
+  /* Double-tap (touch) resets the camera; mice are covered by onDoubleClick
+     on the stage. Only real taps count: the gesture must start and end within
+     a few pixels and quickly, so a drag's pointerup never matches. */
+  const handleStagePointerDown = (event) => {
+    stageDownRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handleStageTap = (event) => {
+    if (event.pointerType === 'mouse') return;
+    const down = stageDownRef.current;
+    stageDownRef.current = null;
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 12) return;
+    const now = performance.now();
+    const previous = lastTapRef.current;
+    const moved = Math.hypot(event.clientX - previous.x, event.clientY - previous.y);
+    if (previous.time && now - previous.time < TAP_RESET_MS && moved < TAP_RESET_PX) {
+      lastTapRef.current = { time: 0, x: 0, y: 0 };
+      handleReset();
+      return;
+    }
+    lastTapRef.current = { time: now, x: event.clientX, y: event.clientY };
   };
 
   /* WebGL failure falls back to the first Design prototype image (the views
@@ -1058,9 +1116,15 @@ export default function ControllerViewer3D({ product }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {/* Viewer stage */}
+      {/* Viewer stage. `touch-action: none` keeps drags and pinch inside the
+          viewer; page scrolling still works for any touch that starts
+          outside it. */}
       <div
         ref={hostRef}
+        onPointerDown={handleStagePointerDown}
+        onPointerUp={handleStageTap}
+        onDoubleClick={handleReset}
+        style={{ touchAction: 'none' }}
         className="relative h-[60dvh] max-h-[620px] min-h-[300px] w-full min-w-0 overflow-hidden rounded-3xl border border-[#101B2A] bg-[#07111F]/60"
       >
         {fallback ? (
@@ -1083,6 +1147,15 @@ export default function ControllerViewer3D({ product }) {
             {/* Provenance tag for the interactive 3D preview */}
             <span className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-full border border-[#00C8E8]/35 bg-[#040910]/80 px-2.5 py-1 font-mono text-[9px] font-bold uppercase leading-snug tracking-[0.16em] text-[#00C8E8] backdrop-blur">
               Design prototype · interactive 3D preview
+            </span>
+            {/* First-view hint: fades out for good after the first drag,
+                pinch or wheel (or any view/zoom/reset button). */}
+            <span
+              className={`pointer-events-none absolute bottom-12 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#00C8E8]/35 bg-[#040910]/85 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#00C8E8] backdrop-blur transition-opacity duration-500 motion-reduce:transition-none ${
+                hintHidden ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              Drag to rotate · Pinch to zoom
             </span>
             <span
               aria-live="polite"
@@ -1135,7 +1208,12 @@ export default function ControllerViewer3D({ product }) {
           >
             <button
               type="button"
-              onClick={() => setAutoRotate((value) => !value)}
+              onClick={() => {
+                // Pressing Play explicitly starts rotation right away, even if
+                // the 3s idle window after the last gesture has not elapsed.
+                if (!autoRotate) rotateResumeAtRef.current = 0;
+                setAutoRotate((value) => !value);
+              }}
               aria-pressed={autoRotate}
               title={autoRotate ? 'Pause auto-rotate' : 'Start auto-rotate'}
               className={controlButtonClass(autoRotate)}

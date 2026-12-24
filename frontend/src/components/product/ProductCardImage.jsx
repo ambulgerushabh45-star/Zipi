@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { ImageOff } from 'lucide-react';
-import { wantsStudioPlate } from '@/lib/productMeta';
+import { shouldFrameStudioPhoto } from '@/lib/productMeta';
+import useImageBackdrop from '@/hooks/useImageBackdrop';
+import useCutout from '@/hooks/useCutout';
 
 /**
  * Card photo with the shared ZIPI treatment: object-contain centered on the
@@ -10,10 +12,11 @@ import { wantsStudioPlate } from '@/lib/productMeta';
  * switched off for prefers-reduced-motion and the existing low-power signals
  * (save-data, slow connection, ≤2 cores, ≤2 GB memory).
  *
- * White-background studio packs (see `wantsStudioPlate`) swap the dark
- * spotlight for a light studio plate instead: a rounded #F4F7FA → #E6ECF2
- * gradient with a soft inner shadow and a faint floor shadow, so the white
- * photo reads as a print on a light card. Every other product is untouched.
+ * White-background studio packs (see `shouldFrameStudioPhoto`) never show as
+ * a raw white rectangle on the dark card: the photo is wrapped in the framed
+ * studio card (rounded corners, thin cyan/white border, soft inner shadow,
+ * glow underneath) sitting on the same dark spotlight. Transparent files and
+ * every other product are untouched.
  *
  * `fallbackSrc` is tried exactly once when `src` fails to load, so legacy
  * photos stay on disk purely as an onError fallback.
@@ -70,25 +73,25 @@ export default function ProductCardImage({
     setLoaded(true);
   };
 
-  const plate = wantsStudioPlate(imageSrc);
+  // One-time backdrop analysis: white studio pack → framed studio card,
+  // transparent file → straight on the dark spotlight.
+  const backdrop = useImageBackdrop(imageSrc);
+  const framed = shouldFrameStudioPhoto(imageSrc, undefined, backdrop);
+  // Runtime cutout of that white backdrop: the original shows at once in the
+  // studio card and swaps for the background-free cutout (the same cached
+  // cutout every other surface uses), which then sits on the dark card with
+  // the drone's cyan drop shadow; a cutout that fails its quality check
+  // keeps the card.
+  const cutout = useCutout(imageSrc, framed);
+  const showingCutout = framed && loaded && Boolean(cutout.url);
+  const shownSrc = showingCutout ? cutout.url : imageSrc;
+  const showCard = framed && !showingCutout;
 
   return (
     <>
-      {/* Stage behind the product: the light studio plate for white-background
-          studio packs, the cyan radial spotlight on the dark card otherwise. */}
-      {!imageFailed && plate && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 block rounded-2xl"
-          style={{
-            background:
-              'radial-gradient(ellipse 62% 24% at 50% 90%, rgba(14,32,54,0.16) 0%, rgba(14,32,54,0) 72%), linear-gradient(180deg, #F4F7FA 0%, #E6ECF2 100%)',
-            boxShadow:
-              'inset 0 2px 10px rgba(14,32,54,0.12), inset 0 0 0 1px rgba(14,32,54,0.07)',
-          }}
-        />
-      )}
-      {!imageFailed && !plate && (
+      {/* Dark cyan spotlight behind the product — the stage every photo sits
+          on; white studio shots are framed by the card below instead. */}
+      {!imageFailed && (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 block"
@@ -139,10 +142,10 @@ export default function ProductCardImage({
       ) : (
         <span
           className={`absolute inset-0 block ${floatEnabled ? 'zipi-stage-float' : ''}`}
-          style={plate ? undefined : { filter: 'drop-shadow(0 0 6px rgba(34,211,238,0.22))' }}
+          style={showCard ? undefined : { filter: 'drop-shadow(0 0 6px rgba(34,211,238,0.22))' }}
         >
           <img
-            src={imageSrc}
+            src={shownSrc}
             alt={alt}
             width="1200"
             height="900"
@@ -150,10 +153,16 @@ export default function ProductCardImage({
             decoding="async"
             onLoad={() => setLoaded(true)}
             onError={handleError}
-            /* The plate carries the treatment; caller-supplied cyan glows are
-               neutralised so the white studio photo stays clean on it. */
-            style={plate ? { filter: 'none' } : undefined}
-            className={`h-full w-full object-contain ${compact ? '' : plate ? 'p-4' : 'p-3'} transition-opacity duration-200 ${
+            /* While the card is up it carries the treatment, so caller-supplied
+               cyan glows are neutralised; the cutout takes the caller's glow
+               (and the wrapper's) like any other photo on the dark card. */
+            style={showCard ? { filter: 'none' } : undefined}
+            className={`${
+              showCard
+                /* Framed studio card: hugs the white photo on the dark card. */
+                ? `zipi-studio-card ${compact ? 'zipi-studio-card--sm' : ''} absolute inset-0 m-auto h-auto max-h-full max-w-full w-auto`
+                : 'h-full w-full object-contain'
+            } ${showingCutout ? 'zipi-cutout-in' : ''} ${compact || showCard ? '' : 'p-3'} transition-opacity duration-200 motion-reduce:transition-none ${
               loaded ? 'opacity-100' : 'opacity-0'
             } ${className}`}
           />
