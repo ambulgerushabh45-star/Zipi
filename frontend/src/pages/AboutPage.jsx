@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Users, Globe, Award } from 'lucide-react';
+import { Users, Compass, Cpu, Radio, Shield } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { founders, team, developers, interns, SHOW_DEMO_INTERNS } from '@/data/people';
 import PersonCard from '@/components/about/PersonCard';
@@ -110,109 +110,116 @@ export default function AboutPage({ section = 'company' }) {
           </motion.div>
 
           {/* Sub-navigation pills */}
-          <nav aria-label="About sections" className="mt-8">
-            <div className="flex flex-wrap items-center gap-2">
-              {SECTION_TABS.map((tab) => {
-                let active;
-                if (tab.id === 'company') {
-                  active = onAboutRoot || location.pathname.startsWith('/about/company');
-                } else {
-                  active = location.pathname.startsWith(tab.path);
-                }
-                return (
-                  <Link
-                    key={tab.id}
-                    to={tab.path}
-                    aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-[44px] items-center rounded-full px-5 text-xs font-bold uppercase tracking-wider transition-colors ${
-                      active
-                        ? 'bg-gradient-to-r from-[#22d3ee] to-[#0ea5e9] text-[#031018] shadow-[0_0_18px_rgba(34,211,238,0.35)]'
-                        : 'border border-white/10 bg-[#0b1a2c]/70 text-[#94a3b8] hover:border-white/25 hover:text-[#f1f5f9]'
-                    }`}
-                  >
-                    {tab.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
+
         </div>
       </section>
+
+      {/* Mission & capabilities section between About header and Founders */}
+      {(activeSection.id === 'company' || activeSection.id === 'founders') && (
+        <section className="mx-auto max-w-7xl border-b border-white/10 px-5 py-12 sm:px-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: 'easeOut' }}
+              className="lg:col-span-5"
+            >
+              <span className="font-mono text-xs uppercase tracking-[0.22em] text-cyan-400">
+                Who We Are
+              </span>
+              <h2 className="mt-3 font-display text-2xl font-extrabold text-[#f1f5f9] sm:text-3xl">
+                Purpose-built drones and controllers for real-world operations.
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-[#94a3b8]">
+                ZIPI Drones &amp; Controls designs and develops unmanned aerial platforms and
+                handheld remote control systems focused on precision, reliability, and intuitive
+                field operation.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-[#94a3b8]">
+                From compact ducted FPV drones to display-integrated ground controllers, our
+                hardware supports agriculture, surveillance, non-weaponized defence observation,
+                robotics, and training programs.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              <div className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-5 transition-colors hover:border-cyan-400/30">
+                <Compass className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+                <h3 className="mt-3 font-display text-base font-bold text-[#f1f5f9]">
+                  Drone Platforms
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#94a3b8]">
+                  Compact FPV and mission-ready UAV platforms built for agile flight, clear
+                  observation, and dependable handling.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-5 transition-colors hover:border-cyan-400/30">
+                <Radio className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+                <h3 className="mt-3 font-display text-base font-bold text-[#f1f5f9]">
+                  Handheld Controllers
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#94a3b8]">
+                  Ergonomic controllers featuring integrated displays, dual antennas, and modular
+                  control layouts tailored for field operators.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-5 transition-colors hover:border-cyan-400/30">
+                <Shield className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+                <h3 className="mt-3 font-display text-base font-bold text-[#f1f5f9]">
+                  Multi-Sector Focus
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#94a3b8]">
+                  Developed across precision agriculture, surveillance, non-weaponized ISR,
+                  robotics, and government or academic projects.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-5 transition-colors hover:border-cyan-400/30">
+                <Cpu className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+                <h3 className="mt-3 font-display text-base font-bold text-[#f1f5f9]">
+                  Direct Engineering Support
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#94a3b8]">
+                  Enquiry-driven configuration and technical specification sheets matched directly
+                  to your mission requirements.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Section content */}
       <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
         <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.22em] text-cyan-400">
           <Users className="h-4 w-4" aria-hidden="true" />
-          <span>{activeSection.label}</span>
+          <span>{activeSection.id === 'company' ? SECTIONS.founders.label : activeSection.label}</span>
         </div>
 
-        {/* Company tab content: existing company info + "Meet the people" cards */}
-        {activeSection.id === 'company' && (
-          <div className="mt-8">
-            <h2 className="mt-2 font-display text-2xl font-extrabold text-[#f1f5f9] sm:text-3xl">
-              {activeSection.heading}
+        {/* Founders profile cards shown directly on /about and /about/founders */}
+        {(activeSection.id === 'company' || activeSection.id === 'founders') && (
+          <div className="mt-6">
+            <h2 className="font-display text-2xl font-extrabold text-[#f1f5f9] sm:text-3xl">
+              {SECTIONS.founders.heading}
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#94a3b8]">
-              {activeSection.intro}
+              {SECTIONS.founders.intro}
             </p>
 
-            {/* "Meet the people" row of cards */}
-            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Link
-                to="/about/founders"
-                className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-4 text-center transition-colors hover:border-white/25 hover:text-[#f1f5f9]"
-                aria-label="Meet the Founders"
-              >
-                <div className="mb-3">
-                  <Users className="h-6 w-6 mx-auto text-cyan-400" />
-                </div>
-                <h4 className="font-bold text-cyan-300 text-sm">Founders</h4>
-                <p className="text-xs text-[#94a3b8] mt-1">Mr. Ashish Jindal & Mr. Yogesh Jindal</p>
-              </Link>
-
-              <Link
-                to="/about/team"
-                className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-4 text-center transition-colors hover:border-white/25 hover:text-[#f1f5f9]"
-                aria-label="Meet the Team Members"
-              >
-                <div className="mb-3">
-                  <Users className="h-6 w-6 mx-auto text-cyan-400" />
-                </div>
-                <h4 className="font-bold text-cyan-300 text-sm">Team Members</h4>
-                <p className="text-xs text-[#94a3b8] mt-1">Profiles coming soon.</p>
-              </Link>
-
-              <Link
-                to="/about/developers"
-                className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-4 text-center transition-colors hover:border-white/25 hover:text-[#f1f5f9]"
-                aria-label="Meet the Developers"
-              >
-                <div className="mb-3">
-                  <Award className="h-6 w-6 mx-auto text-cyan-400" />
-                </div>
-                <h4 className="font-bold text-cyan-300 text-sm">Developers</h4>
-                <p className="text-xs text-[#94a3b8] mt-1">Profiles coming soon.</p>
-              </Link>
-
-              <Link
-                to="/about/interns"
-                className="rounded-2xl border border-white/10 bg-[#0b1a2c]/70 p-4 text-center transition-colors hover:border-white/25 hover:text-[#f1f5f9]"
-                aria-label="Meet the Interns"
-              >
-                <div className="mb-3">
-                  <Users className="h-6 w-6 mx-auto text-cyan-400" />
-                </div>
-                <h4 className="font-bold text-cyan-300 text-sm">Interns</h4>
-                <p className="text-xs text-[#94a3b8] mt-1">Profiles coming soon.</p>
-              </Link>
+            <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {founders.map((person) => (
+                <PersonCard key={person.id} person={person} />
+              ))}
             </div>
           </div>
         )}
 
-        {/* Other tab content: founders, team, developers, interns */}
-        {activeSection.id !== 'company' && (
-          <div className="mt-8">
-            <h2 className="mt-2 font-display text-2xl font-extrabold text-[#f1f5f9] sm:text-3xl">
+        {/* Other sections: team, developers, interns */}
+        {activeSection.id !== 'company' && activeSection.id !== 'founders' && (
+          <div className="mt-6">
+            <h2 className="font-display text-2xl font-extrabold text-[#f1f5f9] sm:text-3xl">
               {activeSection.heading}
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#94a3b8]">

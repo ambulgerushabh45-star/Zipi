@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { User } from 'lucide-react';
+import SocialLinks from '@/components/about/SocialLinks';
 
 export default function PersonCard({ person }) {
   const prefersReducedMotion = useReducedMotion();
@@ -50,6 +51,7 @@ export default function PersonCard({ person }) {
         {bio && (
           <p className="mt-3 text-sm leading-relaxed text-[#94a3b8]">{bio}</p>
         )}
+        <SocialLinks links={person.links} name={person.name} align="left" className="mt-4" />
       </div>
     </motion.article>
   );

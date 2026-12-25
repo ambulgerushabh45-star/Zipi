@@ -29,9 +29,18 @@ const GITHUB_MARK = (
   </>
 );
 
+const INSTAGRAM_MARK = (
+  <>
+    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+  </>
+);
+
 const PLATFORMS = [
   { key: 'linkedin', label: 'LinkedIn', mark: LINKEDIN_MARK },
   { key: 'github', label: 'GitHub', mark: GITHUB_MARK },
+  { key: 'instagram', label: 'Instagram', mark: INSTAGRAM_MARK },
 ];
 
 /** Only strict https:// URLs are ever rendered; everything else stays disabled. */
@@ -43,13 +52,14 @@ function safeUrl(value) {
 const iconCircle =
   'flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-[#94a3b8] transition duration-200';
 
-export default function SocialLinks({ links, name }) {
-  const source = links && typeof links === 'object' ? links : {};
-  const displayName = typeof name === 'string' && name.trim() ? name.trim() : 'this intern';
+export default function SocialLinks({ links, name, align = 'center', className = 'mt-5' }) {
+  const source = links && typeof links === 'object' && !Array.isArray(links) ? links : {};
+  const displayName = typeof name === 'string' && name.trim() ? name.trim() : 'this profile';
+  const justifyClass = align === 'left' ? 'justify-start' : 'justify-center';
 
   return (
     <div
-      className="mt-5 flex flex-wrap items-center justify-center gap-3"
+      className={`${className} flex flex-wrap items-center ${justifyClass} gap-3`}
       role="group"
       aria-label={`Social links for ${displayName}`}
     >

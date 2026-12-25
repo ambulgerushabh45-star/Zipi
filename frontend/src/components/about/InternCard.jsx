@@ -105,17 +105,17 @@ export default function InternCard({ intern, showExtras = false }) {
   const details = showExtras ? text(person.details) : '';
   const fields = showExtras
     ? DETAIL_FIELDS.map((field) => ({
-        ...field,
-        value: text(person[field.key]),
-      })).filter((field) => field.value)
+      ...field,
+      value: text(person[field.key]),
+    })).filter((field) => field.value)
     : [];
 
   // Up to five skill chips; empty entries never render.
   const skills = showExtras
     ? (Array.isArray(person.skills) ? person.skills : [])
-        .map((skill) => text(skill))
-        .filter(Boolean)
-        .slice(0, 5)
+      .map((skill) => text(skill))
+      .filter(Boolean)
+      .slice(0, 5)
     : [];
 
   // Real entries without a certificate show no button at all; demo entries

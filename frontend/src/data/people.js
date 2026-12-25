@@ -31,15 +31,23 @@ export const founders = [
     role: 'Founder',
     bio: '',
     image: null,
-    links: [],
+    links: {
+      linkedin: '',
+      github: '',
+      instagram: '',
+    },
   },
   {
     id: 'yogesh-jindal',
-    name: 'Mr. Yogesh Jindal',
+    name: 'Demo',
     role: 'Founder',
     bio: '',
     image: null,
-    links: [],
+    links: {
+      linkedin: '',
+      github: '',
+      instagram: '',
+    },
   },
 ];
 
